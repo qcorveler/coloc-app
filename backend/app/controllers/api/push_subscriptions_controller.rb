@@ -25,5 +25,9 @@ module Api
       Current.user.push_subscriptions.where(endpoint: params[:endpoint].to_s).delete_all
       head :no_content
     end
+
+    def trial
+      render json: Notifications::Trial.call(Current.user)
+    end
   end
 end

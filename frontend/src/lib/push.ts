@@ -6,6 +6,11 @@ export type PushConfig = {
   subscribed: boolean
 }
 
+export type PushTrial = {
+  status: 'sent' | 'no_subscription' | 'missing_keys' | 'gone' | 'transient' | 'permanent'
+  message: string
+}
+
 let registrationPromise: Promise<ServiceWorkerRegistration> | null = null
 
 export function ensureServiceWorker() {
@@ -52,6 +57,13 @@ export async function deletePushSubscription(endpoint: string) {
   await api<void>('/api/push_subscription', {
     method: 'DELETE',
     body: JSON.stringify({ endpoint }),
+  })
+}
+
+export async function sendPushTrial() {
+  return api<PushTrial>('/api/push_subscription/trial', {
+    method: 'POST',
+    body: JSON.stringify({}),
   })
 }
 

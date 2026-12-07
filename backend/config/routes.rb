@@ -8,7 +8,9 @@ Rails.application.routes.draw do
   namespace :api do
     resources :users, only: [ :create ]
     resource :session, only: [ :show, :create, :destroy ]
-    resource :push_subscription, only: [ :show, :update, :destroy ]
+    resource :push_subscription, only: [ :show, :update, :destroy ] do
+      post :trial
+    end
     resources :colocs, only: [ :index, :show, :create, :update ] do
       resource :membership, only: [ :destroy ], module: :colocs
       resource :invitation, only: [ :create ], module: :colocs

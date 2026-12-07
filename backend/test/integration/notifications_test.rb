@@ -41,6 +41,76 @@ class NotificationsTest < ActionDispatch::IntegrationTest
     assert_nil PushSubscription.find_by(endpoint: "https://push.example.test/ada")
   end
 
+  test "trial reports the push pipe without recording a reminder" do
+    assert_no_difference "ReminderDelivery.count" do
+      post trial_api_push_subscription_path, params: {}, as: :json
+    end
+    assert_response :success
+    assert_equal "no_subscription", JSON.parse(response.body).fetch("status")
+
+    subscribe(@owner, "https://push.example.test/ada")
+    sent = capture_pushes do
+      assert_no_difference "ReminderDelivery.count" do
+        post trial_api_push_subscription_path, params: {}, as: :json
+      end
+    end
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal "sent", body.fetch("status")
+    assert_equal "Notification d'essai envoyée.", body.fetch("message")
+    assert_equal [ "Essai Coloc" ], sent.map { |payload| JSON.parse(payload.fetch(:message)).fetch("title") }
+    assert_equal [ "/" ], sent.map { |payload| JSON.parse(payload.fetch(:message)).fetch("path") }
+  end
+
+  test "trial reports missing vapid keys before contacting the push service" do
+    config = Rails.application.config.x.web_push
+    public_key = config.public_key
+    private_key = config.private_key
+    config.public_key = nil
+    subscribe(@owner, "https://push.example.test/ada")
+
+    sent = capture_pushes do
+      post trial_api_push_subscription_path, params: {}, as: :json
+    end
+    assert_response :success
+    assert_equal "missing_keys", JSON.parse(response.body).fetch("status")
+    assert_empty sent
+    assert_equal 1, @owner.push_subscriptions.count
+  ensure
+    config.public_key = public_key if config
+    config.private_key = private_key if config
+  end
+
+  test "trial reports a rejected subscription and removes it" do
+    subscribe(@owner, "https://push.example.test/ada")
+    capture_push_error(WebPush::Unauthorized.new(push_response, "push.example.test")) do
+      assert_no_difference "ReminderDelivery.count" do
+        post trial_api_push_subscription_path, params: {}, as: :json
+      end
+    end
+    assert_response :success
+    assert_equal "gone", JSON.parse(response.body).fetch("status")
+    assert_equal 0, PushSubscription.where(user: @owner).count
+  end
+
+  test "trial reports a temporary push failure and keeps the subscription" do
+    subscribe(@owner, "https://push.example.test/ada")
+    capture_push_error(WebPush::PushServiceError.new(push_response, "push.example.test")) do
+      post trial_api_push_subscription_path, params: {}, as: :json
+    end
+    assert_response :success
+    assert_equal "transient", JSON.parse(response.body).fetch("status")
+    assert_equal 1, @owner.push_subscriptions.count
+  end
+
+  test "trial requires a session" do
+    delete api_session_path, as: :json
+    assert_response :no_content
+
+    post trial_api_push_subscription_path, params: {}, as: :json
+    assert_response :unauthorized
+  end
+
   test "refuses an incomplete push subscription" do
     put api_push_subscription_path, params: { endpoint: "https://push.example.test/ada" }, as: :json
     assert_response :unprocessable_entity
@@ -212,5 +282,18 @@ class NotificationsTest < ActionDispatch::IntegrationTest
       sent
     ensure
       eigenclass.define_method(:payload_send, original) if eigenclass && original
+    end
+
+    def capture_push_error(error)
+      eigenclass = class << WebPush; self; end
+      original = eigenclass.instance_method(:payload_send)
+      eigenclass.define_method(:payload_send) { |**| raise error }
+      yield
+    ensure
+      eigenclass.define_method(:payload_send, original) if eigenclass && original
+    end
+
+    def push_response
+      Struct.new(:body).new("push")
     end
 end

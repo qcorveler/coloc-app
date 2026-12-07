@@ -11,15 +11,19 @@ import {
   iosBrowser,
   pushSupported,
   savePushSubscription,
+  sendPushTrial,
 } from '../lib/push'
+import type { PushTrial } from '../lib/push'
 
 const route = useRoute()
 const colocId = computed(() => String(route.params.id))
 const loading = ref(true)
 const busy = ref(false)
+const trialBusy = ref(false)
 const enabled = ref(false)
 const publicKey = ref<string | null>(null)
 const error = ref('')
+const trial = ref<PushTrial | null>(null)
 
 const needsInstall = computed(() => iosBrowser() && !installedApp())
 const supported = computed(() => pushSupported())
@@ -69,6 +73,19 @@ async function activate() {
     error.value = caught instanceof ApiError ? caught.errors[0] : 'Impossible d’activer les notifications'
   } finally {
     busy.value = false
+  }
+}
+
+async function sendTrial() {
+  trialBusy.value = true
+  error.value = ''
+  trial.value = null
+  try {
+    trial.value = await sendPushTrial()
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.errors[0] : 'Impossible d’envoyer l’essai'
+  } finally {
+    trialBusy.value = false
   }
 }
 
@@ -143,6 +160,22 @@ async function deactivate() {
           :loading="busy"
           @click="activate"
         />
+        <q-btn
+          outline
+          no-caps
+          color="primary"
+          label="M’envoyer un essai"
+          :loading="trialBusy"
+          :disable="busy"
+          @click="sendTrial"
+        />
+        <q-banner
+          v-if="trial"
+          :class="trial.status === 'sent' ? 'bg-positive text-white' : 'bg-warning text-dark'"
+          rounded
+        >
+          {{ trial.message }}
+        </q-banner>
       </template>
       <q-banner v-if="error" class="bg-negative text-white" rounded>{{ error }}</q-banner>
     </div>
