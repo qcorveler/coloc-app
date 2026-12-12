@@ -2,6 +2,10 @@ class User < ApplicationRecord
   AVATAR_TYPES = %w[image/jpeg image/png image/webp].freeze
 
   has_secure_password validations: false
+  generates_token_for :password_reset, expires_in: 30.minutes do
+    password_digest
+  end
+
   has_many :sessions, dependent: :destroy
   has_many :memberships, dependent: :destroy
   has_many :colocs, through: :memberships
@@ -27,12 +31,13 @@ class User < ApplicationRecord
   validates :mood, length: { maximum: 40, message: "dépasse 40 caractères" }, allow_blank: true
   validates :pronouns, length: { maximum: 40, message: "dépassent 40 caractères" }, allow_blank: true
   validates :description, length: { maximum: 500, message: "dépasse 500 caractères" }, allow_blank: true
-  validates :password, presence: { message: "est obligatoire" }, on: :create
+  validates :password, presence: { message: "est obligatoire" }, on: [ :create, :password_reset ]
   validates :password,
     length: { minimum: 8, maximum: 72, message: "doit contenir entre 8 et 72 caractères" },
     confirmation: { message: "ne correspond pas" },
     allow_blank: true,
-    on: :create
+    on: [ :create, :password_reset ]
+  validates :password_confirmation, presence: { message: "est obligatoire" }, on: :password_reset
   validate :date_of_birth_must_be_in_the_past
   validate :acceptable_avatar
 
@@ -51,6 +56,15 @@ class User < ApplicationRecord
       avatar.variant(resize_to_fill: [ 400, 400 ]),
       host: host
     )
+  end
+
+  def reset_password(password, password_confirmation)
+    self.password = password
+    self.password_confirmation = password_confirmation
+    return false unless save(context: :password_reset)
+
+    sessions.destroy_all
+    true
   end
 
   def profile_json(host:, arrived_on:, color:)

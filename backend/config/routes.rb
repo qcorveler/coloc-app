@@ -8,6 +8,7 @@ Rails.application.routes.draw do
   namespace :api do
     resources :users, only: [ :create ]
     resource :session, only: [ :show, :create, :destroy ]
+    resource :password, only: [ :create, :update ]
     resource :push_subscription, only: [ :show, :update, :destroy ] do
       post :trial
     end

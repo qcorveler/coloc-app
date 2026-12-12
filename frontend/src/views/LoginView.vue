@@ -50,6 +50,9 @@ async function onSubmit() {
   <q-page class="page">
     <h1 class="text-h4 q-mt-md q-mb-sm">Connexion</h1>
     <p class="q-mb-lg">Retrouve la coloc.</p>
+    <q-banner v-if="route.query.reinitialise" class="bg-positive text-white q-mb-lg" rounded>
+      Ton mot de passe a été modifié. Tu peux te connecter.
+    </q-banner>
     <q-form class="column q-gutter-md" @submit.prevent="onSubmit">
       <q-input
         v-model="email"
@@ -75,6 +78,9 @@ async function onSubmit() {
       <q-btn type="submit" color="primary" unelevated no-caps label="Se connecter" :loading="submitting" />
     </q-form>
     <p class="q-mt-lg">
+      <RouterLink class="text-primary" to="/mot-de-passe-oublie">Mot de passe oublié</RouterLink>
+    </p>
+    <p>
       Pas encore de compte ?
       <RouterLink class="text-primary" :to="{ path: '/signup', query: route.query }">Créer un compte</RouterLink>
     </p>

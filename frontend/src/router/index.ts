@@ -33,6 +33,14 @@ export const router = createRouter({
           meta: { guest: true },
         },
         {
+          path: 'mot-de-passe-oublie',
+          component: () => import('../views/ForgotPasswordView.vue'),
+        },
+        {
+          path: 'reinitialiser-mot-de-passe',
+          component: () => import('../views/ResetPasswordView.vue'),
+        },
+        {
           path: 'colocs/nouvelle',
           component: () => import('../views/NewColocView.vue'),
           meta: { requiresAuth: true },

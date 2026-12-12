@@ -53,10 +53,14 @@ export function useAuth() {
     user.value = null
   }
 
+  function forgetUser() {
+    user.value = null
+  }
+
   function updateUser(patch: Partial<User>) {
     if (!user.value) return
     user.value = { ...user.value, ...patch }
   }
 
-  return { user, loading, ensureLoaded, signup, login, logout, updateUser }
+  return { user, loading, ensureLoaded, signup, login, logout, forgetUser, updateUser }
 }
