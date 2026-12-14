@@ -6,7 +6,7 @@ class PasswordMailer < ApplicationMailer
   end
 
   def self.sender
-    ENV["MAILER_FROM"].presence || "Coloc <noreply@localhost>"
+    ENV["MAILER_FROM"].presence || "Honker <noreply@localhost>"
   end
 
   private

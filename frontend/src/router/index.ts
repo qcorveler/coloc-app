@@ -73,6 +73,22 @@ export const router = createRouter({
           component: () => import('../views/PlanningView.vue'),
         },
         {
+          path: 'prets',
+          component: () => import('../views/LendingShell.vue'),
+          children: [
+            {
+              path: '',
+              name: 'coloc-lending',
+              component: () => import('../views/LendingView.vue'),
+            },
+            {
+              path: ':folderId',
+              name: 'coloc-lending-folder',
+              component: () => import('../views/LendingView.vue'),
+            },
+          ],
+        },
+        {
           path: 'notifications',
           name: 'coloc-notifications',
           component: () => import('../views/NotificationsView.vue'),
@@ -114,7 +130,7 @@ router.beforeEach(async (to) => {
 router.afterEach((to) => {
   const { user } = useAuth()
   if (!user.value) return
-  if (to.name === 'coloc-home' || to.name === 'coloc-planning') {
+  if (to.name === 'coloc-home' || to.name === 'coloc-planning' || to.name === 'coloc-lending' || to.name === 'coloc-lending-folder') {
     rememberColocPath(user.value.id, to.path)
   }
 })

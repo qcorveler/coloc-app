@@ -157,6 +157,21 @@ body.body--dark .banner-fallback {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+.screen-error {
+  position: fixed;
+  z-index: 7000;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 32px), 420px);
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  max-height: 40vh;
+  overflow: auto;
+}
+
+body:has(.coloc-footer) .screen-error {
+  bottom: calc(85px + env(safe-area-inset-bottom));
+}
+
 .drawer-panel {
   height: 100%;
   min-height: 0;

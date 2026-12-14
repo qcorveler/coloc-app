@@ -58,7 +58,7 @@ class NotificationsTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal "sent", body.fetch("status")
     assert_equal "Notification d'essai envoyée.", body.fetch("message")
-    assert_equal [ "Essai Coloc" ], sent.map { |payload| JSON.parse(payload.fetch(:message)).fetch("title") }
+    assert_equal [ "Essai Honker" ], sent.map { |payload| JSON.parse(payload.fetch(:message)).fetch("title") }
     assert_equal [ "/" ], sent.map { |payload| JSON.parse(payload.fetch(:message)).fetch("path") }
   end
 

@@ -18,7 +18,7 @@ cleanupOutdatedCaches()
 self.addEventListener('push', (event) => {
   const payload = readPayload(event)
   event.waitUntil(
-    self.registration.showNotification(payload.title || 'Coloc', {
+    self.registration.showNotification(payload.title || 'Honker', {
       body: payload.body,
       icon: '/apple-touch-icon.png',
       data: { path: payload.path || '/' },

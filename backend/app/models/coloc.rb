@@ -7,6 +7,10 @@ class Coloc < ApplicationRecord
   has_many :users, through: :memberships
   has_many :events, dependent: :destroy
   has_many :rotations, dependent: :destroy
+  has_many :lending_items, inverse_of: :coloc
+  has_many :lending_folders, inverse_of: :coloc
+  has_many :lending_folder_hides, dependent: :destroy
+  before_destroy :destroy_lending_records
   has_one_attached :photo
 
   normalizes :name, with: ->(name) { name.strip }
@@ -81,6 +85,12 @@ class Coloc < ApplicationRecord
 
   def member_colors
     memberships.pluck(:user_id, :color).to_h
+  end
+
+  def destroy_lending_records
+    lending_items.find_each(&:destroy!)
+    lending_folders.where.not(parent_id: nil).find_each(&:destroy!)
+    lending_folders.find_each(&:destroy!)
   end
 
   def acceptable_photo

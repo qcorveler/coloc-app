@@ -21,6 +21,10 @@ Rails.application.routes.draw do
       end
       resources :rotations, only: [ :create, :update, :destroy ], module: :colocs
       resources :profiles, only: [ :show, :update ], module: :colocs
+      resource :lending, only: [ :show ], module: :colocs
+      resources :lending_folders, only: [ :create, :update, :destroy ], module: :colocs
+      resources :lending_items, only: [ :create, :update, :destroy ], module: :colocs
+      resources :borrow_requests, only: [ :create, :update ], module: :colocs
     end
     get "invitations/:token", to: "invitations#show", as: :invitation
     post "invitations/:token", to: "invitations#create"

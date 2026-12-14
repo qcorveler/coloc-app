@@ -1,6 +1,6 @@
 module Notifications
   class Trial
-    TITLE = "Essai Coloc"
+    TITLE = "Essai Honker"
     BODY = "Si tu vois ce message, cet appareil peut recevoir les notifications."
 
     MESSAGES = {

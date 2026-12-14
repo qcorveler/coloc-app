@@ -72,7 +72,7 @@ function displayPronouns(value: string) {
       <p class="muted q-mb-xs">Arrivée le {{ formatDate(profile.arrived_on) }}</p>
       <p class="muted q-my-none">Anniversaire le {{ formatDate(profile.date_of_birth) }}</p>
     </template>
-    <q-banner v-if="errors.length" class="bg-negative text-white q-mt-md" rounded>
+    <q-banner v-if="errors.length" class="screen-error bg-negative text-white" rounded>
       <div v-for="(message, index) in errors" :key="index">{{ message }}</div>
     </q-banner>
   </q-page>

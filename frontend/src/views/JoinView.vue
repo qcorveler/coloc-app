@@ -58,7 +58,7 @@ async function join() {
         <q-btn type="submit" color="primary" unelevated no-caps class="full-width" label="Rejoindre" :loading="submitting" />
       </q-form>
     </template>
-    <q-banner v-if="errors.length" class="bg-negative text-white q-mt-md" rounded>
+    <q-banner v-if="errors.length" class="screen-error bg-negative text-white" rounded>
       <div v-for="(message, index) in errors" :key="index">{{ message }}</div>
     </q-banner>
   </q-page>

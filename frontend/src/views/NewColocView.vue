@@ -28,7 +28,7 @@ async function onSubmit(fields: ColocFields) {
     <h1 class="text-h4 q-mt-md q-mb-sm">Nouvelle coloc</h1>
     <p class="q-mb-lg">Un nom et une adresse suffisent. La photo peut venir plus tard.</p>
     <ColocForm submit-label="Créer la coloc" :submitting="submitting" @submit="onSubmit" />
-    <q-banner v-if="errors.length" class="bg-negative text-white q-mt-md" rounded>
+    <q-banner v-if="errors.length" class="screen-error bg-negative text-white" rounded>
       <div v-for="(message, index) in errors" :key="index">{{ message }}</div>
     </q-banner>
     <q-btn flat no-caps color="primary" class="q-mt-lg" label="Retour" to="/" />

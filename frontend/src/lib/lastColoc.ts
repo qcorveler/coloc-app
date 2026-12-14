@@ -1,6 +1,6 @@
 import { listColocs } from './colocs'
 
-const COLOC_PATH = /^\/colocs\/(\d+)(\/planning)?$/
+const COLOC_PATH = /^\/colocs\/(\d+)(\/(planning|prets(\/\d+)?))?$/
 
 function storageKey(userId: number) {
   return `last-coloc-path:${userId}`

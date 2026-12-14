@@ -14,6 +14,9 @@ class User < ApplicationRecord
   has_many :push_subscriptions, dependent: :destroy
   has_many :event_reminders, dependent: :destroy
   has_many :reminder_deliveries, dependent: :destroy
+  has_many :lending_items, foreign_key: :owner_id, dependent: :destroy, inverse_of: :owner
+  has_many :borrow_requests, foreign_key: :requester_id, dependent: :destroy, inverse_of: :requester
+  has_many :created_lending_folders, class_name: "LendingFolder", foreign_key: :created_by_id, dependent: :nullify, inverse_of: :created_by
   has_one_attached :avatar
 
   normalizes :email, with: ->(email) { email.strip.downcase }
@@ -47,6 +50,10 @@ class User < ApplicationRecord
     payload = super(options.merge(only: [ :id, :email, :first_name, :last_name, :date_of_birth ]))
     payload["avatar_url"] = avatar_url(host) if host
     payload
+  end
+
+  def lending_person(host)
+    { id:, first_name:, avatar_url: avatar_url(host) }
   end
 
   def avatar_url(host)

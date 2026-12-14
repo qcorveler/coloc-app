@@ -28,8 +28,8 @@ export default defineConfig({
         type: 'module',
       },
       manifest: {
-        name: 'Appli Coloc',
-        short_name: 'Coloc',
+        name: 'Honker',
+        short_name: 'Honker',
         description: 'Organisation et vie de la coloc',
         theme_color: '#ffffff',
         background_color: '#ffffff',

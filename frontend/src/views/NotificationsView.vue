@@ -131,7 +131,7 @@ async function deactivate() {
         Les rappels partent à 19 h, pour le lendemain : les événements auxquels tu es inscrit, et le jour où ton tour commence.
       </p>
       <q-banner v-if="needsInstall" class="bg-grey-3 text-dark" rounded>
-        Sur iPhone, ajoute Coloc à l’écran d’accueil, puis rouvre l’application depuis cette icône pour autoriser les notifications.
+        Sur iPhone, ajoute Honker à l’écran d’accueil, puis rouvre l’application depuis cette icône pour autoriser les notifications.
       </q-banner>
       <q-banner v-else-if="!supported" class="bg-grey-3 text-dark" rounded>
         Ce navigateur ne peut pas recevoir de notifications.

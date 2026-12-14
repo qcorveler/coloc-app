@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_02_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -37,6 +37,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_180000) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "borrow_requests", force: :cascade do |t|
+    t.integer "lending_item_id", null: false
+    t.integer "requester_id", null: false
+    t.string "status", default: "pending", null: false
+    t.text "message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lending_item_id", "requester_id"], name: "index_borrow_requests_pending_once", unique: true, where: "status = 'pending'"
+    t.index ["lending_item_id"], name: "index_borrow_requests_accepted_once", unique: true, where: "status = 'accepted'"
+    t.index ["lending_item_id"], name: "index_borrow_requests_on_lending_item_id"
+    t.index ["requester_id"], name: "index_borrow_requests_on_requester_id"
   end
 
   create_table "colocs", force: :cascade do |t|
@@ -88,6 +101,46 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_180000) do
     t.index ["coloc_id"], name: "index_events_on_coloc_id"
     t.index ["created_by_id"], name: "index_events_on_created_by_id"
     t.index ["replaces_event_id"], name: "index_events_on_replaces_event_id"
+  end
+
+  create_table "lending_folder_hides", force: :cascade do |t|
+    t.integer "coloc_id", null: false
+    t.integer "lending_folder_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coloc_id", "lending_folder_id"], name: "index_lending_folder_hides_on_coloc_and_folder", unique: true
+    t.index ["coloc_id"], name: "index_lending_folder_hides_on_coloc_id"
+    t.index ["lending_folder_id"], name: "index_lending_folder_hides_on_lending_folder_id"
+  end
+
+  create_table "lending_folders", force: :cascade do |t|
+    t.integer "coloc_id"
+    t.integer "parent_id"
+    t.integer "created_by_id"
+    t.string "name", null: false
+    t.string "name_key", null: false
+    t.integer "coloc_key", default: 0, null: false
+    t.integer "parent_key", default: 0, null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coloc_id"], name: "index_lending_folders_on_coloc_id"
+    t.index ["coloc_key", "parent_key", "name_key"], name: "index_lending_folders_on_sibling_name", unique: true
+    t.index ["created_by_id"], name: "index_lending_folders_on_created_by_id"
+    t.index ["parent_id"], name: "index_lending_folders_on_parent_id"
+  end
+
+  create_table "lending_items", force: :cascade do |t|
+    t.integer "coloc_id", null: false
+    t.integer "owner_id", null: false
+    t.integer "lending_folder_id", null: false
+    t.string "name", null: false
+    t.text "description", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coloc_id"], name: "index_lending_items_on_coloc_id"
+    t.index ["lending_folder_id"], name: "index_lending_items_on_lending_folder_id"
+    t.index ["owner_id"], name: "index_lending_items_on_owner_id"
   end
 
   create_table "memberships", force: :cascade do |t|
@@ -174,12 +227,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_180000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "borrow_requests", "lending_items"
+  add_foreign_key "borrow_requests", "users", column: "requester_id"
   add_foreign_key "event_cancellations", "events"
   add_foreign_key "event_reminders", "events"
   add_foreign_key "event_reminders", "users"
   add_foreign_key "events", "colocs"
   add_foreign_key "events", "events", column: "replaces_event_id"
   add_foreign_key "events", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "lending_folder_hides", "colocs"
+  add_foreign_key "lending_folder_hides", "lending_folders"
+  add_foreign_key "lending_folders", "colocs"
+  add_foreign_key "lending_folders", "lending_folders", column: "parent_id"
+  add_foreign_key "lending_folders", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "lending_items", "colocs"
+  add_foreign_key "lending_items", "lending_folders"
+  add_foreign_key "lending_items", "users", column: "owner_id"
   add_foreign_key "memberships", "colocs"
   add_foreign_key "memberships", "users"
   add_foreign_key "push_subscriptions", "users"

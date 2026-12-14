@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuth } from '../composables/useAuth'
 import { ApiError } from '../lib/api'
 import { initial, listColocs, type ColocSummary } from '../lib/colocs'
+import { lendingChromeKey, type LendingChrome } from '../lib/lendingChrome'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,7 +13,9 @@ const $q = useQuasar()
 const { user, logout } = useAuth()
 
 const drawer = ref(false)
+const lendingChrome = ref<LendingChrome | null>(null)
 const colocs = ref<ColocSummary[]>([])
+provide(lendingChromeKey, lendingChrome)
 const errors = ref<string[]>([])
 const loggingOut = ref(false)
 
@@ -25,6 +28,10 @@ const isOwnProfile = computed(() => (
   String(route.params.userId) === String(user.value.id)
 ))
 const barClass = computed(() => ($q.dark.isActive ? 'bg-dark text-white' : 'bg-white text-dark'))
+
+watch(() => route.name, (name) => {
+  if (name !== 'coloc-lending' && name !== 'coloc-lending-folder') lendingChrome.value = null
+})
 
 watch(colocId, (id) => {
   void load(id)
@@ -48,8 +55,15 @@ async function load(id: string) {
 function openColoc(id: number) {
   drawer.value = false
   if (String(id) === colocId.value) return
-  const name = route.name === 'coloc-planning' ? 'coloc-planning' : 'coloc-home'
-  void router.push({ name, params: { id } })
+  if (route.name === 'coloc-planning') {
+    void router.push({ name: 'coloc-planning', params: { id } })
+    return
+  }
+  if (route.name === 'coloc-lending' || route.name === 'coloc-lending-folder') {
+    void router.push(`/colocs/${id}/prets`)
+    return
+  }
+  void router.push({ name: 'coloc-home', params: { id } })
 }
 
 async function onLogout() {
@@ -68,10 +82,33 @@ async function onLogout() {
   <q-layout view="hHh Lpr fFf">
     <q-header bordered :class="barClass">
       <q-toolbar>
-        <q-btn flat round icon="menu" aria-label="Menu" @click="drawer = true" />
-        <q-toolbar-title class="coloc-title">{{ current?.name ?? '' }}</q-toolbar-title>
         <q-btn
-          v-if="isHome"
+          v-if="lendingChrome?.back"
+          flat
+          round
+          icon="arrow_back"
+          aria-label="Retour"
+          @click="lendingChrome?.back?.()"
+        />
+        <q-btn v-else flat round icon="menu" aria-label="Menu" @click="drawer = true" />
+        <q-toolbar-title class="coloc-title">{{ lendingChrome?.title || current?.name || '' }}</q-toolbar-title>
+        <q-btn v-if="lendingChrome" flat round icon="more_vert" aria-label="Actions">
+          <q-menu anchor="bottom right" self="top right">
+            <q-list style="min-width: 240px">
+              <template v-for="item in lendingChrome.menu" :key="item.label">
+                <q-separator v-if="item.color === 'negative'" />
+                <q-item v-close-popup clickable @click="item.action()">
+                  <q-item-section avatar>
+                    <q-icon :name="item.icon" :color="item.color === 'negative' ? 'negative' : undefined" />
+                  </q-item-section>
+                  <q-item-section :class="item.color === 'negative' ? 'text-negative' : undefined">{{ item.label }}</q-item-section>
+                </q-item>
+              </template>
+            </q-list>
+          </q-menu>
+        </q-btn>
+        <q-btn
+          v-else-if="isHome"
           flat
           round
           icon="settings"
@@ -176,6 +213,7 @@ async function onLogout() {
       <q-tabs no-caps active-color="primary" indicator-color="primary" align="justify">
         <q-route-tab :to="{ name: 'coloc-home', params: { id: colocId } }" exact icon="home" label="Accueil" />
         <q-route-tab :to="{ name: 'coloc-planning', params: { id: colocId } }" icon="calendar_month" label="Planning" />
+        <q-route-tab :to="`/colocs/${colocId}/prets`" icon="inventory_2" label="Prêts" />
       </q-tabs>
     </q-footer>
   </q-layout>
