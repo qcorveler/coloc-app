@@ -1,6 +1,8 @@
 require "test_helper"
 
 class PasswordsTest < ActionDispatch::IntegrationTest
+  include ActionMailer::TestHelper
+
   setup do
     https!
     ActionMailer::Base.deliveries.clear
@@ -15,7 +17,9 @@ class PasswordsTest < ActionDispatch::IntegrationTest
   end
 
   test "unknown address sends nothing and uses the same message" do
-    post api_password_path, params: { email: "inconnu@coloc.test" }, as: :json
+    assert_no_enqueued_emails do
+      post api_password_path, params: { email: "inconnu@coloc.test" }, as: :json
+    end
 
     assert_response :success
     assert_equal notice, JSON.parse(response.body).fetch("message")
@@ -23,7 +27,9 @@ class PasswordsTest < ActionDispatch::IntegrationTest
   end
 
   test "known address sends a reset link" do
-    post api_password_path, params: { email: "Ada@Coloc.test" }, as: :json
+    perform_enqueued_jobs do
+      post api_password_path, params: { email: "Ada@Coloc.test" }, as: :json
+    end
 
     assert_response :success
     assert_equal notice, JSON.parse(response.body).fetch("message")

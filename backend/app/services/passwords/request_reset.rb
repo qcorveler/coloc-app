@@ -16,7 +16,7 @@ module Passwords
       end
       return if Rails.cache.read(cache_key(email))
 
-      PasswordMailer.reset(user).deliver_now
+      PasswordMailer.reset(user).deliver_later
       Rails.cache.write(cache_key(email), true, expires_in: 2.minutes)
     rescue StandardError => error
       raise if Rails.env.test?
