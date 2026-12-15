@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ColorPicker from './ColorPicker.vue'
+import { usePreparedPhoto } from '../composables/usePreparedPhoto'
 import { addDays, todayIso } from '../lib/dates'
+import { AVATAR_MAX_EDGE } from '../lib/images'
 import type { ProfileFields } from '../lib/profiles'
 
 const props = defineProps<{
@@ -38,10 +40,9 @@ const arrivedOn = ref(props.arrivedOn)
 const color = ref(props.color)
 const pronounChoice = ref<string | null>(pronounMode(props.pronouns))
 const customPronouns = ref(props.pronouns && props.pronouns !== 'il' && props.pronouns !== 'elle' ? props.pronouns : '')
-const avatar = ref<File | null>(null)
 const removeAvatar = ref(false)
-const objectUrl = ref<string | null>(null)
 const picker = ref<HTMLInputElement | null>(null)
+const { file: avatar, objectUrl, preparing, pick } = usePreparedPhoto(AVATAR_MAX_EDGE)
 
 const maxBirthDate = addDays(todayIso(), -1)
 const maxArrivalDate = todayIso()
@@ -66,8 +67,6 @@ watch(
   },
 )
 
-onBeforeUnmount(clearObjectUrl)
-
 function pronounMode(value: string | null | undefined) {
   if (value === 'il' || value === 'elle') return value
   if (value) return 'autre'
@@ -87,21 +86,12 @@ function openPicker() {
   picker.value?.click()
 }
 
-function onPick(event: Event) {
+async function onPick(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  clearObjectUrl()
-  avatar.value = file
-  objectUrl.value = URL.createObjectURL(file)
-  removeAvatar.value = false
-}
-
-function clearObjectUrl() {
-  if (!objectUrl.value) return
-  URL.revokeObjectURL(objectUrl.value)
-  objectUrl.value = null
+  if (await pick(file)) removeAvatar.value = false
 }
 
 function pronounsValue() {
@@ -111,6 +101,7 @@ function pronounsValue() {
 }
 
 function onSubmit() {
+  if (preparing.value) return
   emit('submit', {
     first_name: firstName.value,
     last_name: lastName.value,
@@ -178,6 +169,6 @@ function onSubmit() {
       lazy-rules
       :rules="[requiredRule]"
     />
-    <q-btn type="submit" color="primary" unelevated no-caps :label="submitLabel" :loading="submitting" />
+    <q-btn type="submit" color="primary" unelevated no-caps :label="submitLabel" :loading="submitting || preparing" :disable="preparing" />
   </q-form>
 </template>

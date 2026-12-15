@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { usePreparedPhoto } from '../composables/usePreparedPhoto'
 import { initial } from '../lib/colocs'
 
 const props = defineProps<{
@@ -24,10 +25,9 @@ const emit = defineEmits<{
 const name = ref(props.name ?? '')
 const address = ref(props.address ?? '')
 const description = ref(props.description ?? '')
-const photo = ref<File | null>(null)
 const removePhoto = ref(false)
-const objectUrl = ref<string | null>(null)
 const picker = ref<HTMLInputElement | null>(null)
+const { file: photo, objectUrl, preparing, pick } = usePreparedPhoto()
 
 const previewUrl = computed(() => {
   if (objectUrl.value) return objectUrl.value
@@ -48,30 +48,20 @@ function requiredRule(value: string | null | undefined) {
   return !!value || 'Champ requis'
 }
 
-onBeforeUnmount(clearObjectUrl)
-
 function openPicker() {
   picker.value?.click()
 }
 
-function onPick(event: Event) {
+async function onPick(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  clearObjectUrl()
-  photo.value = file
-  objectUrl.value = URL.createObjectURL(file)
-  removePhoto.value = false
-}
-
-function clearObjectUrl() {
-  if (!objectUrl.value) return
-  URL.revokeObjectURL(objectUrl.value)
-  objectUrl.value = null
+  if (await pick(file)) removePhoto.value = false
 }
 
 function onSubmit() {
+  if (preparing.value) return
   emit('submit', {
     name: name.value,
     address: address.value,
@@ -96,6 +86,6 @@ function onSubmit() {
     <q-input v-model="name" label="Nom" outlined maxlength="80" lazy-rules :rules="[requiredRule]" />
     <q-input v-model="address" label="Adresse" outlined maxlength="200" lazy-rules :rules="[requiredRule]" />
     <q-input v-model="description" type="textarea" label="Description" outlined autogrow maxlength="5000" />
-    <q-btn type="submit" color="primary" unelevated no-caps :label="submitLabel" :loading="submitting" />
+    <q-btn type="submit" color="primary" unelevated no-caps :label="submitLabel" :loading="submitting || preparing" :disable="preparing" />
   </q-form>
 </template>

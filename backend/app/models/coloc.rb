@@ -1,4 +1,6 @@
 class Coloc < ApplicationRecord
+  include CompressesImage
+
   MAX_MEMBERS = 30
   PHOTO_TYPES = %w[image/jpeg image/png image/webp].freeze
 
@@ -12,6 +14,7 @@ class Coloc < ApplicationRecord
   has_many :lending_folder_hides, dependent: :destroy
   before_destroy :destroy_lending_records
   has_one_attached :photo
+  compresses_image :photo, max_edge: Images::Compress::PHOTO_MAX_EDGE
 
   normalizes :name, with: ->(name) { name.strip }
   normalizes :address, with: ->(address) { address.strip }

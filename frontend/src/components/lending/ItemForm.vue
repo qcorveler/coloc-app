@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { usePreparedPhoto } from '../../composables/usePreparedPhoto'
 import type { ColocMember } from '../../lib/colocs'
 import type { ItemFields } from '../../lib/lending'
 
@@ -22,8 +23,7 @@ const name = ref(props.name ?? '')
 const description = ref(props.description ?? '')
 const folderId = ref<number | null>(props.folderId ?? null)
 const ownerId = ref<number | null>(props.ownerId ?? null)
-const photo = ref<File | null>(null)
-const objectUrl = ref<string | null>(null)
+const { file: photo, objectUrl, preparing, pick, reset } = usePreparedPhoto()
 
 const memberOptions = computed(() => props.members.map((member) => ({
   label: `${member.first_name} ${member.last_name}`,
@@ -38,8 +38,7 @@ watch(
     description.value = props.description ?? ''
     folderId.value = props.folderId ?? null
     ownerId.value = props.ownerId ?? null
-    clearObjectUrl()
-    photo.value = null
+    reset()
   },
 )
 
@@ -47,19 +46,12 @@ function requiredRule(value: string | number | null | undefined) {
   return (value !== null && value !== undefined && String(value).trim() !== '') || 'Champ requis'
 }
 
-function onPhoto(file: File | null) {
-  clearObjectUrl()
-  photo.value = file
-  if (file) objectUrl.value = URL.createObjectURL(file)
-}
-
-function clearObjectUrl() {
-  if (!objectUrl.value) return
-  URL.revokeObjectURL(objectUrl.value)
-  objectUrl.value = null
+function onPhoto(file: File | File[] | null) {
+  void pick(file instanceof File ? file : null)
 }
 
 function onSubmit() {
+  if (preparing.value) return
   emit('submit', {
     name: name.value,
     description: description.value,
@@ -106,7 +98,7 @@ function onSubmit() {
       lazy-rules
       :rules="[requiredRule]"
     />
-    <q-btn type="submit" color="primary" unelevated no-caps :label="submitLabel" :loading="submitting" />
+    <q-btn type="submit" color="primary" unelevated no-caps :label="submitLabel" :loading="submitting || preparing" :disable="preparing" />
   </q-form>
 </template>
 

@@ -1,4 +1,6 @@
 class User < ApplicationRecord
+  include CompressesImage
+
   AVATAR_TYPES = %w[image/jpeg image/png image/webp].freeze
 
   has_secure_password validations: false
@@ -18,6 +20,7 @@ class User < ApplicationRecord
   has_many :borrow_requests, foreign_key: :requester_id, dependent: :destroy, inverse_of: :requester
   has_many :created_lending_folders, class_name: "LendingFolder", foreign_key: :created_by_id, dependent: :nullify, inverse_of: :created_by
   has_one_attached :avatar
+  compresses_image :avatar, max_edge: Images::Compress::AVATAR_MAX_EDGE
 
   normalizes :email, with: ->(email) { email.strip.downcase }
   normalizes :description, with: ->(description) { description.strip.presence }

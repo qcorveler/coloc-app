@@ -31,6 +31,22 @@ class LendingTest < ActionDispatch::IntegrationTest
     assert_empty JSON.parse(response.body).fetch("items")
   end
 
+  test "stores a photo larger than 5 Mo after compression" do
+    upload = ImageFixtures.heavy_png
+    assert_operator upload.size, :>, 5.megabytes
+
+    post api_coloc_lending_items_path(@coloc),
+      params: item_params(photo: upload, name: "Affiche"),
+      headers: requested_with
+
+    assert_response :created
+    item = LendingItem.find(JSON.parse(response.body).dig("item", "id"))
+    assert item.photo.attached?
+    assert_equal "image/jpeg", item.photo.blob.content_type
+    assert_operator item.photo.blob.byte_size, :<=, Images::Compress::TARGET_BYTES
+    assert_operator item.photo.blob.byte_size, :<, upload.size
+  end
+
   test "adds an item with a photo and refuses a file that is not an image" do
     post api_coloc_lending_items_path(@coloc),
       params: item_params(photo: png_file),

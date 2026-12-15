@@ -4,6 +4,7 @@ ENV["VAPID_PRIVATE_KEY"] ||= "test-private-key"
 ENV["VAPID_SUBJECT"] ||= "https://coloc.test"
 require_relative "../config/environment"
 require "rails/test_help"
+require_relative "support/image_fixtures"
 
 BCrypt::Engine.cost = BCrypt::Engine::MIN_COST
 

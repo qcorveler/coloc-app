@@ -1,4 +1,6 @@
 class LendingItem < ApplicationRecord
+  include CompressesImage
+
   PHOTO_TYPES = %w[image/jpeg image/png image/webp].freeze
 
   belongs_to :coloc, inverse_of: :lending_items
@@ -6,6 +8,7 @@ class LendingItem < ApplicationRecord
   belongs_to :folder, class_name: "LendingFolder", foreign_key: :lending_folder_id, inverse_of: :lending_items
   has_many :borrow_requests, dependent: :destroy, inverse_of: :lending_item
   has_one_attached :photo
+  compresses_image :photo, max_edge: Images::Compress::PHOTO_MAX_EDGE
 
   normalizes :name, with: ->(name) { name.strip }
   normalizes :description, with: ->(description) { description.strip }
