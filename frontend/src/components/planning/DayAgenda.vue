@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { memberColor, overlapsDay, type CalendarEvent, type RotationWeek } from '../../lib/calendar'
+import { memberColor, overlapsDay, type CalendarEvent, type CalendarTask, type RotationWeek } from '../../lib/calendar'
 import { clock } from '../../lib/dates'
 
 const props = defineProps<{
   day: string
   events: CalendarEvent[]
   rotations: RotationWeek[]
+  tasks: CalendarTask[]
 }>()
 
 const emit = defineEmits<{
   openEvent: [event: CalendarEvent]
   openRotation: [rotation: RotationWeek]
+  openTask: [task: CalendarTask]
 }>()
 
 type AgendaRow = {
@@ -19,8 +21,10 @@ type AgendaRow = {
   when: string
   label: string
   color: string
+  done: boolean
   event: CalendarEvent | null
   rotation: RotationWeek | null
+  task: CalendarTask | null
 }
 
 const rows = computed(() => {
@@ -31,8 +35,10 @@ const rows = computed(() => {
       when: 'Journée',
       label: `${rotation.title} · ${rotation.user.first_name}`,
       color: memberColor(rotation.user.id, rotation.user.color),
+      done: false,
       event: null,
       rotation,
+      task: null,
     }))
 
   const allDay = props.events
@@ -42,8 +48,10 @@ const rows = computed(() => {
       when: 'Journée',
       label: event.title,
       color: event.color || '',
+      done: false,
       event,
       rotation: null,
+      task: null,
     }))
 
   const timed = props.events
@@ -55,16 +63,35 @@ const rows = computed(() => {
       when: `${clock(event.starts_at)} – ${clock(event.ends_at)}`,
       label: event.title,
       color: event.color || '',
+      done: false,
       event,
       rotation: null,
+      task: null,
     }))
 
-  return [...rotations, ...allDay, ...timed]
+  const tasks = props.tasks
+    .filter((task) => task.occurrence_on === props.day)
+    .slice()
+    .sort((a, b) => a.due_at.localeCompare(b.due_at))
+    .map((task): AgendaRow => ({
+      key: `task-${task.id}-${task.occurrence_on}`,
+      when: clock(task.due_at),
+      label: task.title,
+      color: task.color || '',
+      done: task.done,
+      event: null,
+      rotation: null,
+      task,
+    }))
+
+  const timedAndTasks = [...timed, ...tasks].sort((a, b) => a.when.localeCompare(b.when))
+  return [...rotations, ...allDay, ...timedAndTasks]
 })
 
 function open(row: AgendaRow) {
   if (row.event) emit('openEvent', row.event)
   else if (row.rotation) emit('openRotation', row.rotation)
+  else if (row.task) emit('openTask', row.task)
 }
 </script>
 
@@ -75,7 +102,7 @@ function open(row: AgendaRow) {
         {{ row.when }}
       </q-item-section>
       <q-item-section>
-        <q-item-label>{{ row.label }}</q-item-label>
+        <q-item-label :class="{ 'task-done': row.done }">{{ row.label }}</q-item-label>
       </q-item-section>
     </q-item>
   </q-list>

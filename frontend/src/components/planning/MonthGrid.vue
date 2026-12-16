@@ -4,6 +4,7 @@ import {
   eventFill,
   memberColor,
   type CalendarEvent,
+  type CalendarTask,
   type RotationWeek,
 } from '../../lib/calendar'
 import { clock, todayIso } from '../../lib/dates'
@@ -14,12 +15,14 @@ const props = defineProps<{
   days: string[]
   events: CalendarEvent[]
   rotations: RotationWeek[]
+  tasks: CalendarTask[]
 }>()
 
 const emit = defineEmits<{
   openDay: [day: string]
   openEvent: [event: CalendarEvent]
   openRotation: [rotation: RotationWeek]
+  openTask: [task: CalendarTask]
 }>()
 
 const labels = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']
@@ -29,8 +32,10 @@ type Chip = {
   key: string
   label: string
   color: string
+  done: boolean
   event: CalendarEvent | null
   rotation: RotationWeek | null
+  task: CalendarTask | null
 }
 
 type Bar = SpanSource & {
@@ -87,8 +92,10 @@ const chipsByDay = computed(() => {
       key: `rotation-${rotation.id}-${rotation.starts_on}`,
       label: `${rotation.title} · ${rotation.user.first_name}`,
       color: memberColor(rotation.user.id, rotation.user.color),
+      done: false,
       event: null,
       rotation,
+      task: null,
     })
   }
   const singles = props.events
@@ -102,8 +109,24 @@ const chipsByDay = computed(() => {
       key: `event-${event.id}-${event.occurrence_on}`,
       label: event.all_day ? event.title : `${clock(event.starts_at)} ${event.title}`,
       color: eventFill(event.color),
+      done: false,
       event,
       rotation: null,
+      task: null,
+    })
+  }
+  const taskChips = props.tasks
+    .slice()
+    .sort((a, b) => a.due_at.localeCompare(b.due_at))
+  for (const task of taskChips) {
+    grouped.get(task.occurrence_on)?.push({
+      key: `task-${task.id}-${task.occurrence_on}`,
+      label: `${clock(task.due_at)} ${task.title}`,
+      color: eventFill(task.color),
+      done: task.done,
+      event: null,
+      rotation: null,
+      task,
     })
   }
   return grouped
@@ -116,6 +139,7 @@ function chips(day: string) {
 function openChip(chip: Chip) {
   if (chip.event) emit('openEvent', chip.event)
   else if (chip.rotation) emit('openRotation', chip.rotation)
+  else if (chip.task) emit('openTask', chip.task)
 }
 
 function openBar(bar: Bar) {
@@ -180,7 +204,7 @@ function openBar(bar: Bar) {
             :key="chip.key"
             type="button"
             class="chip"
-            :class="{ rotation: chip.rotation }"
+            :class="{ rotation: chip.rotation, done: chip.done }"
             :style="chip.color ? { background: chip.color } : undefined"
             :title="chip.label"
             @click.stop="openChip(chip)"

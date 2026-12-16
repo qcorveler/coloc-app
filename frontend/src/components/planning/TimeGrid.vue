@@ -4,7 +4,9 @@ import {
   eventFill,
   intervalOnDay,
   memberColor,
+  taskMinutes,
   type CalendarEvent,
+  type CalendarTask,
   type RotationWeek,
 } from '../../lib/calendar'
 import { clock, formatShort, todayIso } from '../../lib/dates'
@@ -14,12 +16,14 @@ const props = defineProps<{
   days: string[]
   events: CalendarEvent[]
   rotations: RotationWeek[]
+  tasks: CalendarTask[]
 }>()
 
 const emit = defineEmits<{
   openDay: [day: string]
   openEvent: [event: CalendarEvent]
   openRotation: [rotation: RotationWeek]
+  openTask: [task: CalendarTask]
 }>()
 
 const HOUR_HEIGHT = 48
@@ -82,25 +86,57 @@ function singleRotations(day: string) {
   return props.rotations.filter((rotation) => rotation.starts_on === day && rotation.ends_on === day)
 }
 
+type Timed = {
+  key: string
+  label: string
+  color: string | null
+  done: boolean
+  start: number
+  end: number
+  event: CalendarEvent | null
+  task: CalendarTask | null
+}
+
 function timedOn(day: string) {
-  const items = props.events
+  const events = props.events
     .filter((event) => {
       if (event.all_day) return false
       const bounds = eventBounds(event)
       return bounds.end <= bounds.start
     })
-    .flatMap((event) => {
+    .flatMap((event): Timed[] => {
       const interval = intervalOnDay(event.starts_at, event.ends_at, day)
-      return interval ? [{ event, ...interval }] : []
+      if (!interval) return []
+      return [{
+        key: `event-${event.id}-${event.occurrence_on}`,
+        label: `${clock(event.starts_at)} ${event.title}`,
+        color: event.color,
+        done: false,
+        ...interval,
+        event,
+        task: null,
+      }]
     })
-    .sort((a, b) => a.start - b.start || b.end - a.end)
-
-  return layout(items)
+  const tasks = props.tasks
+    .filter((task) => task.occurrence_on === day)
+    .map((task): Timed => {
+      const span = taskMinutes(task.due_at)
+      return {
+        key: `task-${task.id}-${task.occurrence_on}`,
+        label: `${clock(task.due_at)} ${task.title}`,
+        color: task.color,
+        done: task.done,
+        ...span,
+        event: null,
+        task,
+      }
+    })
+  return layout([...events, ...tasks].sort((a, b) => a.start - b.start || b.end - a.end))
 }
 
-function layout(items: { event: CalendarEvent; start: number; end: number }[]) {
-  const groups: typeof items[] = []
-  let group: typeof items = []
+function layout(items: Timed[]) {
+  const groups: Timed[][] = []
+  let group: Timed[] = []
   let groupEnd = -1
   for (const item of items) {
     if (group.length > 0 && item.start >= groupEnd) {
@@ -129,15 +165,20 @@ function layout(items: { event: CalendarEvent; start: number; end: number }[]) {
   })
 }
 
-function blockStyle(item: { event: CalendarEvent; start: number; end: number; column: number; columns: number }) {
+function blockStyle(item: Timed & { column: number; columns: number }) {
   const width = 100 / item.columns
   return {
     top: `${(item.start / 60) * HOUR_HEIGHT}px`,
     height: `${Math.max(((item.end - item.start) / 60) * HOUR_HEIGHT, 22)}px`,
     left: `calc(${item.column * width}% + 2px)`,
     width: `calc(${width}% - 4px)`,
-    background: item.event.color || undefined,
+    background: item.color || undefined,
   }
+}
+
+function openTimed(item: Timed) {
+  if (item.event) emit('openEvent', item.event)
+  else if (item.task) emit('openTask', item.task)
 }
 
 function openBar(bar: Bar) {
@@ -228,13 +269,14 @@ function openBar(bar: Bar) {
           <div v-for="day in days" :key="`col-${day}`" class="day-col">
             <button
               v-for="item in timedOn(day)"
-              :key="`${item.event.id}-${item.event.occurrence_on}`"
+              :key="item.key"
               type="button"
               class="block"
+              :class="{ done: item.done }"
               :style="blockStyle(item)"
-              @click="emit('openEvent', item.event)"
+              @click="openTimed(item)"
             >
-              {{ clock(item.event.starts_at) }} {{ item.event.title }}
+              {{ item.label }}
             </button>
           </div>
         </div>

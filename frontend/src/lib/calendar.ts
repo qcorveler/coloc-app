@@ -47,6 +47,48 @@ export type RotationWeek = {
 export type CalendarPayload = {
   events: CalendarEvent[]
   rotations: RotationWeek[]
+  tasks: CalendarTask[]
+}
+
+export type CalendarTask = {
+  id: number
+  occurrence_on: string
+  title: string
+  notes: string | null
+  due_at: string
+  recurring: boolean
+  recurrence: Recurrence
+  weekdays: number[]
+  until_on: string | null
+  series_due_at: string
+  series_title: string
+  series_notes: string | null
+  color: string | null
+  done: boolean
+  overdue: boolean
+  completed_by: { id: number; first_name: string } | null
+  muted: boolean
+}
+
+export type TaskInput = {
+  title: string
+  notes: string
+  due_at: string
+  recurrence: Recurrence
+  weekdays: number[]
+  until_on: string | null
+  notify: boolean
+}
+
+export type InboxTask = {
+  id: number
+  occurrence_on: string
+  title: string
+  due_at: string
+  done: boolean
+  overdue: boolean
+  color: string | null
+  completed_by: { id: number; first_name: string } | null
 }
 
 export type EventInput = {
@@ -149,6 +191,44 @@ export async function saveRotation(colocId: number | string, rotationId: number 
 
 export async function deleteRotation(colocId: number | string, rotationId: number) {
   await api<void>(`/api/colocs/${colocId}/rotations/${rotationId}`, { method: 'DELETE' })
+}
+
+export async function saveTask(colocId: number | string, taskId: number | null, fields: TaskInput) {
+  const path = taskId === null ? `/api/colocs/${colocId}/tasks` : `/api/colocs/${colocId}/tasks/${taskId}`
+  const method = taskId === null ? 'POST' : 'PATCH'
+  await api(path, { method, body: JSON.stringify(fields) })
+}
+
+export async function deleteTask(colocId: number | string, taskId: number) {
+  await api<void>(`/api/colocs/${colocId}/tasks/${taskId}`, { method: 'DELETE' })
+}
+
+export async function completeTask(colocId: number | string, taskId: number, occurrence: string) {
+  const query = `?occurrence=${encodeURIComponent(occurrence)}`
+  await api<void>(`/api/colocs/${colocId}/tasks/${taskId}/completion${query}`, { method: 'POST', body: '{}' })
+}
+
+export async function uncompleteTask(colocId: number | string, taskId: number, occurrence: string) {
+  const query = `?occurrence=${encodeURIComponent(occurrence)}`
+  await api<void>(`/api/colocs/${colocId}/tasks/${taskId}/completion${query}`, { method: 'DELETE' })
+}
+
+export async function muteTask(colocId: number | string, taskId: number) {
+  await api<void>(`/api/colocs/${colocId}/tasks/${taskId}/mute`, { method: 'POST', body: '{}' })
+}
+
+export async function unmuteTask(colocId: number | string, taskId: number) {
+  await api<void>(`/api/colocs/${colocId}/tasks/${taskId}/mute`, { method: 'DELETE' })
+}
+
+export async function fetchTaskInbox(colocId: number | string) {
+  const data = await api<{ tasks: InboxTask[] }>(`/api/colocs/${colocId}/tasks/inbox`)
+  return data.tasks
+}
+
+export function taskMinutes(dueAt: string) {
+  const start = clockMinutes(dueAt)
+  return { start, end: Math.min(start + 30, 24 * 60) }
 }
 
 function clockMinutes(iso: string) {

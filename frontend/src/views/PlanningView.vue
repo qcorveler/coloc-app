@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import DayAgenda from '../components/planning/DayAgenda.vue'
 import EventForm from '../components/planning/EventForm.vue'
+import TaskForm from '../components/planning/TaskForm.vue'
 import MonthGrid from '../components/planning/MonthGrid.vue'
 import RotationForm from '../components/planning/RotationForm.vue'
 import TimeGrid from '../components/planning/TimeGrid.vue'
@@ -10,13 +11,19 @@ import { ApiError } from '../lib/api'
 import { confirm } from '../lib/confirm'
 import { useAuth } from '../composables/useAuth'
 import {
+  completeTask,
   deleteEvent,
   deleteRotation,
+  deleteTask,
   fetchCalendar,
+  muteTask,
   subscribeEvent,
+  uncompleteTask,
+  unmuteTask,
   unsubscribeEvent,
   type CalendarEvent,
   type CalendarPayload,
+  type CalendarTask,
   type RotationWeek,
 } from '../lib/calendar'
 import { fetchColoc, type Coloc } from '../lib/colocs'
@@ -38,7 +45,7 @@ const route = useRoute()
 const { user } = useAuth()
 const colocId = computed(() => String(route.params.id))
 const coloc = ref<Coloc | null>(null)
-const emptyPayload: CalendarPayload = { events: [], rotations: [] }
+const emptyPayload: CalendarPayload = { events: [], rotations: [], tasks: [] }
 const payload = ref<CalendarPayload>(emptyPayload)
 const shownKey = ref('')
 const calendarCache = new Map<string, CalendarPayload>()
@@ -53,6 +60,7 @@ const modeOptions = [
 const cursor = ref(todayIso())
 const loading = ref(true)
 const reminding = ref(false)
+const taskBusy = ref(false)
 const errors = ref<string[]>([])
 
 type Panel =
@@ -60,6 +68,8 @@ type Panel =
   | { kind: 'rotation'; rotation: RotationWeek | null }
   | { kind: 'event-detail'; event: CalendarEvent }
   | { kind: 'rotation-detail'; rotation: RotationWeek }
+  | { kind: 'task'; task: CalendarTask | null }
+  | { kind: 'task-detail'; task: CalendarTask }
 
 const panel = ref<Panel | null>(null)
 const slideClass = ref('')
@@ -90,6 +100,7 @@ const formKey = computed(() => {
     return `event-${current.mode}-${current.event?.id ?? 'new'}-${current.event?.occurrence_on ?? ''}`
   }
   if (current.kind === 'rotation') return `rotation-${current.rotation?.id ?? 'new'}`
+  if (current.kind === 'task') return `task-${current.task?.id ?? 'new'}`
   return current.kind
 })
 
@@ -285,10 +296,11 @@ function onPointerCancel() {
   if (swipeReady(dx, dy)) applySwipe(dx)
 }
 
-function createFromMenu(kind: 'event' | 'rotation') {
+function createFromMenu(kind: 'event' | 'rotation' | 'task') {
   addMenu.value?.hide()
   if (kind === 'event') openCreateEvent()
-  else openCreateRotation()
+  else if (kind === 'rotation') openCreateRotation()
+  else openCreateTask()
 }
 
 onUnmounted(endSwipeListeners)
@@ -306,12 +318,20 @@ function openCreateRotation() {
   panel.value = { kind: 'rotation', rotation: null }
 }
 
+function openCreateTask() {
+  panel.value = { kind: 'task', task: null }
+}
+
 function openEvent(event: CalendarEvent) {
   panel.value = { kind: 'event-detail', event }
 }
 
 function openRotation(rotation: RotationWeek) {
   panel.value = { kind: 'rotation-detail', rotation }
+}
+
+function openTask(task: CalendarTask) {
+  panel.value = { kind: 'task-detail', task }
 }
 
 function canChooseReminders(current: Panel) {
@@ -326,6 +346,56 @@ function editEvent(event: CalendarEvent, editMode: 'occurrence' | 'series') {
 
 function editRotation(rotation: RotationWeek) {
   panel.value = { kind: 'rotation', rotation }
+}
+
+function editTask(task: CalendarTask) {
+  panel.value = { kind: 'task', task }
+}
+
+async function refreshTask(task: CalendarTask) {
+  await reloadCalendar()
+  const fresh = payload.value.tasks.find((row) => row.id === task.id && row.occurrence_on === task.occurrence_on)
+  if (fresh && panel.value?.kind === 'task-detail') panel.value = { kind: 'task-detail', task: fresh }
+}
+
+async function toggleTaskDone(task: CalendarTask) {
+  taskBusy.value = true
+  errors.value = []
+  try {
+    if (task.done) await uncompleteTask(colocId.value, task.id, task.occurrence_on)
+    else await completeTask(colocId.value, task.id, task.occurrence_on)
+    await refreshTask(task)
+  } catch (error) {
+    errors.value = error instanceof ApiError ? error.errors : ['Impossible de modifier la tâche']
+  } finally {
+    taskBusy.value = false
+  }
+}
+
+async function toggleTaskMute(task: CalendarTask) {
+  taskBusy.value = true
+  errors.value = []
+  try {
+    if (task.muted) await unmuteTask(colocId.value, task.id)
+    else await muteTask(colocId.value, task.id)
+    await refreshTask(task)
+  } catch (error) {
+    errors.value = error instanceof ApiError ? error.errors : ['Impossible de modifier le rappel']
+  } finally {
+    taskBusy.value = false
+  }
+}
+
+async function removeTask(task: CalendarTask) {
+  const message = task.recurring ? 'Supprimer toute la série ?' : 'Supprimer cette tâche ?'
+  if (!(await confirm(message, 'Supprimer', 'negative'))) return
+  try {
+    await deleteTask(colocId.value, task.id)
+    panel.value = null
+    await reloadCalendar()
+  } catch (error) {
+    errors.value = error instanceof ApiError ? error.errors : ['Impossible de supprimer la tâche']
+  }
 }
 
 async function toggleReminder(event: CalendarEvent) {
@@ -392,6 +462,10 @@ function describeEvent(event: CalendarEvent) {
   return `${formatDay(start)} ${clock(event.starts_at)} – ${formatDay(end)} ${clock(event.ends_at)}`
 }
 
+function describeTask(task: CalendarTask) {
+  return `${formatDay(task.occurrence_on)} · ${clock(task.due_at)}`
+}
+
 function describeRotation(rotation: RotationWeek) {
   const slot = rotation.starts_on === rotation.ends_on
     ? formatDay(rotation.starts_on)
@@ -407,12 +481,12 @@ function rotationRule(rotation: RotationWeek) {
   return `À partir du ${formatDay(rotation.rule_starts_on)}. Chaque passage dure ${rotation.turn_days} ${days}. ${pause}`
 }
 
-function recurrenceLabel(event: CalendarEvent) {
-  if (event.recurrence === 'daily') return 'Chaque jour'
-  if (event.recurrence === 'monthly') return 'Chaque mois'
+function recurrenceLabel(item: { recurrence: CalendarEvent['recurrence']; weekdays: number[] }) {
+  if (item.recurrence === 'daily') return 'Chaque jour'
+  if (item.recurrence === 'monthly') return 'Chaque mois'
   const names = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
-  const days = event.weekdays.map((day) => names[day]).join(', ')
-  if (event.recurrence === 'biweekly') return `Toutes les 2 semaines (${days})`
+  const days = item.weekdays.map((day) => names[day]).join(', ')
+  if (item.recurrence === 'biweekly') return `Toutes les 2 semaines (${days})`
   return `Chaque semaine (${days})`
 }
 </script>
@@ -445,6 +519,9 @@ function recurrenceLabel(event: CalendarEvent) {
             <q-item clickable @click="createFromMenu('rotation')">
               <q-item-section>Tour</q-item-section>
             </q-item>
+            <q-item clickable @click="createFromMenu('task')">
+              <q-item-section>Tâche</q-item-section>
+            </q-item>
           </q-list>
         </q-menu>
       </q-btn>
@@ -459,26 +536,32 @@ function recurrenceLabel(event: CalendarEvent) {
         :days="visibleDays"
         :events="visiblePayload.events"
         :rotations="visiblePayload.rotations"
+        :tasks="visiblePayload.tasks"
         @open-day="openDay"
         @open-event="openEvent"
         @open-rotation="openRotation"
+        @open-task="openTask"
       />
       <DayAgenda
         v-else-if="mode === 'day'"
         :day="cursor"
         :events="visiblePayload.events"
         :rotations="visiblePayload.rotations"
+        :tasks="visiblePayload.tasks"
         @open-event="openEvent"
         @open-rotation="openRotation"
+        @open-task="openTask"
       />
       <TimeGrid
         v-else
         :days="visibleDays"
         :events="visiblePayload.events"
         :rotations="visiblePayload.rotations"
+        :tasks="visiblePayload.tasks"
         @open-day="openDay"
         @open-event="openEvent"
         @open-rotation="openRotation"
+        @open-task="openTask"
       />
     </div>
     <q-banner v-if="errors.length" class="screen-error bg-negative text-white" rounded>
@@ -512,6 +595,50 @@ function recurrenceLabel(event: CalendarEvent) {
         <div v-else-if="panel.kind === 'rotation'" key="rotation-loading" class="row justify-center q-pa-lg">
           <q-spinner color="primary" size="32px" />
         </div>
+        <TaskForm
+          v-else-if="panel.kind === 'task'"
+          :key="`task-form-${formKey}`"
+          :coloc-id="colocId"
+          :task="panel.task"
+          :initial-date="cursor"
+          @saved="onSaved"
+          @cancel="panel = null"
+        />
+        <template v-else-if="panel.kind === 'task-detail'">
+          <h2 class="text-h6 q-mt-none q-mb-sm" :class="{ 'task-done': panel.task.done }">{{ panel.task.title }}</h2>
+          <p>{{ describeTask(panel.task) }}</p>
+          <p v-if="panel.task.recurring" class="muted">{{ recurrenceLabel(panel.task) }}</p>
+          <p v-if="panel.task.completed_by" class="muted">Faite par {{ panel.task.completed_by.first_name }}</p>
+          <p v-if="panel.task.notes" class="q-mt-md">{{ panel.task.notes }}</p>
+          <div class="column q-gutter-sm q-mt-md">
+            <q-checkbox
+              :model-value="panel.task.done"
+              :disable="taskBusy"
+              label="Fait"
+              @update:model-value="toggleTaskDone(panel.task)"
+            />
+            <q-toggle
+              :model-value="!panel.task.muted"
+              :disable="taskBusy"
+              label="Me notifier"
+              @update:model-value="toggleTaskMute(panel.task)"
+            />
+            <q-btn
+              color="primary"
+              unelevated
+              no-caps
+              :label="panel.task.recurring ? 'Modifier la série' : 'Modifier'"
+              @click="editTask(panel.task)"
+            />
+            <q-btn
+              outline
+              no-caps
+              color="negative"
+              :label="panel.task.recurring ? 'Supprimer la série' : 'Supprimer'"
+              @click="removeTask(panel.task)"
+            />
+          </div>
+        </template>
         <template v-else-if="panel.kind === 'event-detail'">
           <h2 class="text-h6 q-mt-none q-mb-sm">{{ panel.event.title }}</h2>
           <p>{{ describeEvent(panel.event) }}</p>

@@ -396,6 +396,14 @@ body.body--dark .calendar {
   color: white;
 }
 
+.calendar button.done,
+.task-done {
+  text-decoration: line-through;
+}
+
+.calendar button.done {
+  opacity: 0.72;
+}
 .calendar button.chip,
 .calendar button.more,
 .calendar button.block {
