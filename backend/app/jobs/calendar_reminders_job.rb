@@ -9,6 +9,7 @@ class CalendarRemindersJob < ApplicationJob
     Coloc.find_each do |coloc|
       remind_events(coloc, date)
       remind_rotations(coloc, date)
+      remind_tasks(coloc, date)
     end
   end
 
@@ -51,6 +52,29 @@ class CalendarRemindersJob < ApplicationJob
             path: "/colocs/#{coloc.id}/planning",
             subject_type: "rotation",
             subject_id: rotation.id,
+            occurrence_on: date
+          )
+        end
+      end
+    end
+
+    def remind_tasks(coloc, date)
+      members = coloc.users.to_a
+      coloc.tasks.includes(:completions, :mutes).find_each do |task|
+        next unless task.occurs_on?(date)
+        next if task.completions.any? { |completion| completion.occurrence_on == date }
+
+        muted = task.mutes.map(&:user_id)
+        members.each do |user|
+          next if muted.include?(user.id)
+
+          Notifications::Deliver.call(
+            user:,
+            title: "Demain : #{task.title}",
+            body: coloc.name,
+            path: "/colocs/#{coloc.id}/planning",
+            subject_type: "task",
+            subject_id: task.id,
             occurrence_on: date
           )
         end

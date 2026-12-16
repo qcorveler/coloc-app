@@ -12,6 +12,9 @@ class User < ApplicationRecord
   has_many :memberships, dependent: :destroy
   has_many :colocs, through: :memberships
   has_many :created_events, class_name: "Event", foreign_key: :created_by_id, dependent: :nullify
+  has_many :created_tasks, class_name: "Task", foreign_key: :created_by_id, dependent: :nullify
+  has_many :task_completions, dependent: :nullify
+  has_many :task_mutes, dependent: :destroy
   has_many :rotation_members, dependent: :destroy
   has_many :push_subscriptions, dependent: :destroy
   has_many :event_reminders, dependent: :destroy

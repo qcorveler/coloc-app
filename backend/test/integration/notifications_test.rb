@@ -206,6 +206,50 @@ class NotificationsTest < ActionDispatch::IntegrationTest
     assert_equal [ "https://push.example.test/bea" ], sent.map { |payload| payload.fetch(:endpoint) }
   end
 
+  test "reminds every member about tomorrow's task except muted people and finished occurrences" do
+    bea = create_user("bea@coloc.test", first_name: "Bea")
+    @coloc.add_member(bea)
+    post api_coloc_tasks_path(@coloc), params: {
+      title: "Poubelles",
+      due_at: "2026-10-06T19:30",
+      recurrence: "weekly",
+      weekdays: [ 2 ]
+    }, as: :json
+    assert_response :created
+    task_id = JSON.parse(response.body).dig("task", "id")
+    subscribe(@owner, "https://push.example.test/ada")
+    subscribe(bea, "https://push.example.test/bea")
+
+    sent = capture_pushes do
+      travel_to Time.zone.local(2026, 10, 5, 19, 0, 0) do
+        CalendarRemindersJob.perform_now
+        CalendarRemindersJob.perform_now
+      end
+    end
+    assert_equal [ "Demain : Poubelles", "Demain : Poubelles" ], sent.map { |payload| JSON.parse(payload.fetch(:message)).fetch("title") }.sort
+    assert_equal [ @owner.id, bea.id ].sort, sent.map { |payload| PushSubscription.find_by!(endpoint: payload.fetch(:endpoint)).user_id }.sort
+
+    sign_in(bea)
+    post api_coloc_task_mute_path(@coloc, task_id), as: :json
+    assert_response :no_content
+    sent = capture_pushes do
+      travel_to Time.zone.local(2026, 10, 12, 19, 0, 0) do
+        CalendarRemindersJob.perform_now
+      end
+    end
+    assert_equal [ "https://push.example.test/ada" ], sent.map { |payload| payload.fetch(:endpoint) }
+
+    sign_in(@owner)
+    post api_coloc_task_completion_path(@coloc, task_id, occurrence: "2026-10-20"), as: :json
+    assert_response :no_content
+    sent = capture_pushes do
+      travel_to Time.zone.local(2026, 10, 19, 19, 0, 0) do
+        CalendarRemindersJob.perform_now
+      end
+    end
+    assert_empty sent
+  end
+
   test "leaving the coloc drops that person's event reminders" do
     bea = create_user("bea@coloc.test", first_name: "Bea")
     @coloc.add_member(bea)

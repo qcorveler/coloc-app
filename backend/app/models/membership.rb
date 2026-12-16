@@ -31,6 +31,7 @@ class Membership < ApplicationRecord
 
   after_destroy :remove_from_rotations
   after_destroy :remove_event_reminders
+  after_destroy :remove_task_mutes
 
   def self.human_attribute_name(attribute, options = {})
     ATTRIBUTE_NAMES.fetch(attribute.to_sym) { super }
@@ -82,5 +83,9 @@ class Membership < ApplicationRecord
 
   def remove_event_reminders
     EventReminder.where(user_id:, event_id: Event.where(coloc_id:).select(:id)).delete_all
+  end
+
+  def remove_task_mutes
+    TaskMute.where(user_id:, task_id: Task.where(coloc_id:).select(:id)).delete_all
   end
 end

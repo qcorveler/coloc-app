@@ -19,6 +19,13 @@ Rails.application.routes.draw do
       resources :events, only: [ :create, :update, :destroy ], module: :colocs do
         resource :reminder, only: [ :create, :destroy ]
       end
+      resources :tasks, only: [ :create, :update, :destroy ], module: :colocs do
+        collection do
+          get :inbox
+        end
+        resource :completion, only: [ :create, :destroy ]
+        resource :mute, only: [ :create, :destroy ]
+      end
       resources :rotations, only: [ :create, :update, :destroy ], module: :colocs
       resources :profiles, only: [ :show, :update ], module: :colocs
       resource :lending, only: [ :show ], module: :colocs

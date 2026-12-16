@@ -10,7 +10,8 @@ module Calendar
     def payload
       {
         events: event_rows.sort_by { |row| [ row[:starts_at], row[:title] ] },
-        rotations: rotation_rows.sort_by { |row| [ row[:starts_on], row[:title] ] }
+        rotations: rotation_rows.sort_by { |row| [ row[:starts_on], row[:title] ] },
+        tasks: task_rows.sort_by { |row| [ row[:due_at], row[:title] ] }
       }
     end
 
@@ -68,6 +69,13 @@ module Calendar
           created_by_id: event.created_by_id,
           remind_user_ids: reminder_user_ids(event, "selected"),
           subscribed: @viewer.present? && reminder_user_ids(event, "subscribed").include?(@viewer.id)
+        }
+      end
+
+      def task_rows
+        @coloc.tasks.includes(:mutes, completions: :user).flat_map { |task|
+          rows = task.occurrences_between(@from, @to, viewer: @viewer)
+          rows.each { |row| row[:color] = membership_colors[row.delete(:created_by_id)] }
         }
       end
 

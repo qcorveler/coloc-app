@@ -1,5 +1,5 @@
 class ReminderDelivery < ApplicationRecord
-  SUBJECT_TYPES = %w[event rotation].freeze
+  SUBJECT_TYPES = %w[event rotation task].freeze
 
   belongs_to :user
 

@@ -1,5 +1,5 @@
 class Event < ApplicationRecord
-  RECURRENCES = %w[none daily weekly biweekly monthly].freeze
+  include Calendar::Recurrence
 
   belongs_to :coloc
   belongs_to :created_by, class_name: "User", optional: true
@@ -15,43 +15,12 @@ class Event < ApplicationRecord
 
   validates :title, presence: { message: "est obligatoire" }, length: { maximum: 80, message: "est trop long (80 caractères maximum)" }
   validates :notes, length: { maximum: 2000, message: "est trop longue (2000 caractères maximum)" }, allow_nil: true
-  validates :recurrence, inclusion: { in: RECURRENCES, message: "n'est pas reconnue" }
   validates :starts_at, :ends_at, presence: { message: "est obligatoire" }
   validate :ends_after_start
-  validate :weekly_days_known
-  validate :weekly_days_present
-  validate :weekly_includes_start
-  validate :until_on_after_start
   validate :replacement_is_single
 
-  def recurring?
-    recurrence != "none"
-  end
-
-  def self.bit_for(cwday)
-    1 << (cwday.to_i - 1)
-  end
-
-  def weekday_numbers
-    (1..7).select { |day| weekdays.to_i.anybits?(self.class.bit_for(day)) }
-  end
-
-  def occurs_on?(date)
-    return false if starts_at.blank? || date < starts_at.to_date
-    return false if until_on.present? && date > until_on
-
-    case recurrence
-    when "none" then date == starts_at.to_date
-    when "daily" then true
-    when "weekly" then weekday_match?(date)
-    when "biweekly" then weekday_match?(date) && ((date - starts_at.to_date).to_i / 7).even?
-    when "monthly" then date.day == starts_at.to_date.day
-    else false
-    end
-  end
-
-  def weekday_match?(date)
-    weekdays.to_i.anybits?(self.class.bit_for(date.cwday))
+  def recurrence_anchor
+    starts_at
   end
 
   def occurrence_dates(from, to)
@@ -119,32 +88,6 @@ class Event < ApplicationRecord
     errors.add(:ends_at, "doit être après le début")
   end
 
-  def weekly_days_known
-    return if weekdays.to_i.between?(0, 127)
-
-    errors.add(:weekdays, "sont invalides")
-  end
-
-  def weekly_days_present
-    return unless weekly_span?
-    return if weekdays.to_i.positive?
-
-    errors.add(:weekdays, "doivent indiquer au moins un jour")
-  end
-
-  def weekly_includes_start
-    return unless weekly_span? && starts_at.present?
-    return if weekdays.to_i.anybits?(self.class.bit_for(starts_at.to_date.cwday))
-
-    errors.add(:weekdays, "doivent inclure le jour de début")
-  end
-
-  def until_on_after_start
-    return if until_on.blank? || starts_at.blank? || until_on >= starts_at.to_date
-
-    errors.add(:until_on, "doit être après le début")
-  end
-
   def replacement_is_single
     return if replaces_event_id.blank?
 
@@ -153,10 +96,6 @@ class Event < ApplicationRecord
     return if replaces_event.nil? || replaces_event.coloc_id == coloc_id
 
     errors.add(:replaces_event, "appartient à une autre coloc")
-  end
-
-  def weekly_span?
-    recurrence.in?(%w[weekly biweekly])
   end
 
   def clock_on(time, date)

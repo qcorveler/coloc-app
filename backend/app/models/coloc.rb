@@ -8,6 +8,7 @@ class Coloc < ApplicationRecord
   has_many :memberships, dependent: :destroy
   has_many :users, through: :memberships
   has_many :events, dependent: :destroy
+  has_many :tasks, dependent: :destroy
   has_many :rotations, dependent: :destroy
   has_many :lending_items, inverse_of: :coloc
   has_many :lending_folders, inverse_of: :coloc
