@@ -63,12 +63,16 @@ module Api
 
         def assign_selected_reminders!(event)
           return unless params.key?(:remind_user_ids)
-          raise Calendar::ReminderForbidden unless event.created_by_id == Current.user.id
+          raise Calendar::ReminderForbidden unless reminder_editor?(event)
 
           ids = reminder_user_ids
           raise Calendar::Error, "Chaque personne doit faire partie de la coloc" unless @coloc.users.where(id: ids).count == ids.size
 
           event.replace_selected_reminders!(ids)
+        end
+
+        def reminder_editor?(event)
+          event.created_by_id == Current.user.id || !@coloc.memberships.exists?(user_id: event.created_by_id)
         end
 
         def reminder_user_ids

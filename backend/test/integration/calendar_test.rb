@@ -129,9 +129,12 @@ class CalendarTest < ActionDispatch::IntegrationTest
         member_ids: [ @owner.id, bea.id ]
       }, as: :json
       assert_response :created
+      rotation_id = JSON.parse(response.body).dig("rotation", "id")
 
       sign_in(bea)
-      delete api_coloc_membership_path(@coloc), as: :json
+      delete api_coloc_membership_path(@coloc, bea), params: {
+        rotations: [ { id: rotation_id, action: "remove" } ]
+      }, as: :json
       assert_response :no_content
 
       sign_in(@owner)

@@ -256,7 +256,7 @@ class NotificationsTest < ActionDispatch::IntegrationTest
     create_trash(remind_user_ids: [ bea.id ])
 
     sign_in(bea)
-    delete api_coloc_membership_path(@coloc), as: :json
+    delete api_coloc_membership_path(@coloc, bea), as: :json
     assert_response :no_content
     assert_empty EventReminder.where(user: bea)
   end

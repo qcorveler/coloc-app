@@ -145,7 +145,7 @@ class ColocsTest < ActionDispatch::IntegrationTest
     get api_invitation_path(old_token), as: :json
     assert_response :not_found
 
-    delete api_coloc_membership_path(coloc), as: :json
+    delete api_coloc_membership_path(coloc, @owner), as: :json
     assert_response :no_content
 
     get api_coloc_path(coloc), as: :json

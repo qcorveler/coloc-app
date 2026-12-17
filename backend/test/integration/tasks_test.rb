@@ -80,7 +80,7 @@ class TasksTest < ActionDispatch::IntegrationTest
     post api_coloc_task_completion_path(@coloc, task_id, occurrence: "2026-10-06"), as: :json
     assert_response :no_content
     sign_in(bea)
-    delete api_coloc_membership_path(@coloc), as: :json
+    delete api_coloc_membership_path(@coloc, bea), as: :json
     assert_response :no_content
     assert_empty TaskMute.where(user: bea)
     assert_equal @owner, TaskCompletion.find_by!(task_id:, occurrence_on: "2026-10-06").user

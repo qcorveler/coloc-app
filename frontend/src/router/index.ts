@@ -51,6 +51,12 @@ export const router = createRouter({
           meta: { requiresAuth: true },
         },
         {
+          path: 'colocs/:id/depart/:userId',
+          name: 'coloc-departure',
+          component: () => import('../views/DepartureView.vue'),
+          meta: { requiresAuth: true },
+        },
+        {
           path: 'rejoindre/:token',
           component: () => import('../views/JoinView.vue'),
           meta: { requiresAuth: true },

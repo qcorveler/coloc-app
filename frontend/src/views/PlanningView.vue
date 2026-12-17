@@ -337,7 +337,10 @@ function openTask(task: CalendarTask) {
 function canChooseReminders(current: Panel) {
   if (current.kind !== 'event' || current.mode === 'occurrence') return false
   if (current.mode === 'create') return true
-  return current.event?.created_by_id === user.value?.id
+  const creatorId = current.event?.created_by_id
+  if (creatorId === user.value?.id) return true
+  if (!coloc.value) return false
+  return !(coloc.value.members ?? []).some((member) => member.id === creatorId)
 }
 
 function editEvent(event: CalendarEvent, editMode: 'occurrence' | 'series') {

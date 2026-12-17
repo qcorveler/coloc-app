@@ -20,7 +20,7 @@ module Api
         if folder.system?
           return render json: { errors: [ "Ce dossier ne peut pas être modifié" ] }, status: :unprocessable_entity
         end
-        return forbid unless folder.created_by_id == Current.user.id
+        return forbid unless manageable_custom?(folder)
 
         folder.name = params[:name].to_s
         save_folder(folder, :ok)
@@ -28,7 +28,7 @@ module Api
 
       def destroy
         folder = visible_folder
-        return forbid if !folder.system? && folder.created_by_id != Current.user.id
+        return forbid if !folder.system? && !manageable_custom?(folder)
         if folder.filled_for?(@coloc) && !purge?
           return render json: { errors: [ "Ce dossier n'est pas vide" ] }, status: :unprocessable_entity
         end
@@ -67,6 +67,10 @@ module Api
 
         def purge?
           ActiveModel::Type::Boolean.new.cast(params[:purge])
+        end
+
+        def manageable_custom?(folder)
+          folder.created_by_id == Current.user.id || !@coloc.memberships.exists?(user_id: folder.created_by_id)
         end
 
         def forbid

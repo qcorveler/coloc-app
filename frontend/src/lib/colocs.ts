@@ -83,8 +83,64 @@ export async function regenerateInvite(id: number) {
   return data.coloc
 }
 
-export async function leaveColoc(id: number) {
-  await api<void>(`/api/colocs/${id}/membership`, { method: 'DELETE' })
+export type DeparturePerson = {
+  id: number
+  first_name: string
+  last_name: string
+}
+
+export type DepartureRotation = {
+  id: number
+  title: string
+  sole_member: boolean
+  candidates: DeparturePerson[]
+}
+
+export type DepartureBorrow = {
+  id: number
+  item_name: string
+  owner_name: string
+}
+
+export type DepartureLoan = {
+  id: number
+  item_name: string
+  borrower_name: string
+}
+
+export type Departure = {
+  user: DeparturePerson
+  events: { id: number; title: string }[]
+  rotations: DepartureRotation[]
+  borrowed: DepartureBorrow[]
+  lent: DepartureLoan[]
+  owned_items: { id: number; name: string }[]
+}
+
+export type DepartureChoice = {
+  id: number
+  action: 'replace' | 'remove'
+  user_id?: number | null
+}
+
+export async function fetchDeparture(colocId: number | string, userId: number | string) {
+  const data = await api<{ departure: Departure }>(`/api/colocs/${colocId}/memberships/${userId}/departure`)
+  return data.departure
+}
+
+export async function removeMember(
+  colocId: number | string,
+  userId: number | string,
+  body: {
+    rotations: DepartureChoice[]
+    returned_borrow_ids: number[]
+    returned_loan_ids: number[]
+  },
+) {
+  await api<void>(`/api/colocs/${colocId}/memberships/${userId}`, {
+    method: 'DELETE',
+    body: JSON.stringify(body),
+  })
 }
 
 function jsonBody(fields: ColocFields) {

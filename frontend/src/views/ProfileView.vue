@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuth } from '../composables/useAuth'
 import { ApiError } from '../lib/api'
 import { parseLocal } from '../lib/dates'
 import MemberAvatar from '../components/MemberAvatar.vue'
 import { fetchProfile, type Profile } from '../lib/profiles'
 
 const route = useRoute()
+const { user } = useAuth()
 const profile = ref<Profile | null>(null)
 const errors = ref<string[]>([])
 const loading = ref(true)
@@ -73,6 +75,15 @@ function displayPronouns(value: string) {
       <p class="q-my-md" :class="{ muted: !profile.description }">{{ profile.description || 'Pas encore de description.' }}</p>
       <p class="muted q-mb-xs">Arrivée le {{ formatDate(profile.arrived_on) }}</p>
       <p class="muted q-my-none">Anniversaire le {{ formatDate(profile.date_of_birth) }}</p>
+      <q-btn
+        v-if="user && profile.id !== user.id"
+        outline
+        no-caps
+        color="negative"
+        class="full-width q-mt-xl"
+        label="Retirer de la coloc"
+        :to="{ name: 'coloc-departure', params: { id: route.params.id, userId: profile.id } }"
+      />
     </template>
     <q-banner v-if="errors.length" class="screen-error bg-negative text-white" rounded>
       <div v-for="(message, index) in errors" :key="index">{{ message }}</div>

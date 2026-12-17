@@ -83,7 +83,10 @@ function itemCount(folder: LendingFolder) {
 }
 
 function owns(folder: LendingFolder) {
-  return !folder.system && folder.created_by_id === userId.value
+  if (folder.system) return false
+  if (folder.created_by_id === userId.value) return true
+  if (folder.created_by_id == null) return true
+  return !members.value.some((member) => member.id === folder.created_by_id)
 }
 
 function canDelete(folder: LendingFolder) {

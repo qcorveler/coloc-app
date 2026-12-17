@@ -9,13 +9,11 @@ import { confirm } from '../lib/confirm'
 import {
   fetchColoc,
   inviteLink,
-  leaveColoc,
   regenerateInvite,
   saveColoc,
   type Coloc,
   type ColocFields,
 } from '../lib/colocs'
-import { entryPath } from '../lib/lastColoc'
 
 const route = useRoute()
 const router = useRouter()
@@ -76,22 +74,6 @@ async function refreshLink() {
   }
 }
 
-async function leave() {
-  if (!coloc.value || !(await confirm('Quitter cette coloc ?', 'Quitter', 'negative'))) return
-  submitting.value = true
-  try {
-    await leaveColoc(coloc.value.id)
-  } catch (error) {
-    errors.value = error instanceof ApiError ? error.errors : ['Impossible de quitter la coloc']
-    submitting.value = false
-    return
-  }
-  try {
-    await router.push(user.value ? await entryPath(user.value.id) : '/')
-  } catch {
-    await router.push('/')
-  }
-}
 </script>
 
 <template>
@@ -119,13 +101,14 @@ async function leave() {
         <q-btn outline no-caps color="primary" label="Régénérer le lien" :disable="submitting" @click="refreshLink" />
       </div>
       <q-btn
+        v-if="user"
         outline
         no-caps
         color="negative"
         class="full-width q-mt-xl"
         label="Quitter la coloc"
         :disable="submitting"
-        @click="leave"
+        :to="{ name: 'coloc-departure', params: { id: route.params.id, userId: user.id } }"
       />
     </template>
     <q-banner v-if="errors.length" class="screen-error bg-negative text-white" rounded>

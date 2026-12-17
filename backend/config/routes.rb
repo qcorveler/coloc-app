@@ -13,7 +13,11 @@ Rails.application.routes.draw do
       post :trial
     end
     resources :colocs, only: [ :index, :show, :create, :update ] do
-      resource :membership, only: [ :destroy ], module: :colocs
+      resources :memberships, only: [ :destroy ], param: :user_id, module: :colocs do
+        member do
+          get :departure
+        end
+      end
       resource :invitation, only: [ :create ], module: :colocs
       resource :calendar, only: [ :show ], module: :colocs
       resources :events, only: [ :create, :update, :destroy ], module: :colocs do
