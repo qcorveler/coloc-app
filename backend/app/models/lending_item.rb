@@ -4,7 +4,7 @@ class LendingItem < ApplicationRecord
   PHOTO_TYPES = %w[image/jpeg image/png image/webp].freeze
 
   belongs_to :coloc, inverse_of: :lending_items
-  belongs_to :owner, class_name: "User", inverse_of: :lending_items
+  belongs_to :owner, class_name: "User", optional: true, inverse_of: :lending_items
   belongs_to :folder, class_name: "LendingFolder", foreign_key: :lending_folder_id, inverse_of: :lending_items
   has_many :borrow_requests, dependent: :destroy, inverse_of: :lending_item
   has_one_attached :photo
@@ -18,6 +18,17 @@ class LendingItem < ApplicationRecord
   validate :acceptable_photo
   validate :folder_in_coloc
   validate :owner_in_coloc
+  before_update :decline_pending_when_becoming_common
+
+  def common?
+    owner_id.nil?
+  end
+
+  def owner_json(host)
+    return { id: nil, first_name: "La coloc", avatar_url: nil } if common?
+
+    owner.lending_person(host)
+  end
 
   def api_json(viewer:, host:)
     accepted = borrow_requests.find { |entry| entry.status == "accepted" }
@@ -28,7 +39,7 @@ class LendingItem < ApplicationRecord
       description:,
       photo_url: photo_url(host),
       folder_id: lending_folder_id,
-      owner: owner.lending_person(host),
+      owner: owner_json(host),
       loan: accepted&.loan_json(host:),
       my_request: mine&.summary_json,
       pending_requests: owner_id == viewer.id ? pending_requests_json(host) : []
@@ -57,6 +68,14 @@ class LendingItem < ApplicationRecord
     folder: "Le dossier",
     owner: "Le propriétaire"
   }.freeze
+
+  def decline_pending_when_becoming_common
+    return unless will_save_change_to_owner_id? && owner_id.nil?
+
+    borrow_requests.where(status: "pending").find_each do |request|
+      request.update!(status: "declined")
+    end
+  end
 
   def pending_requests_json(host)
     borrow_requests.select { |entry| entry.status == "pending" }.map { |entry| entry.pending_json(host:) }

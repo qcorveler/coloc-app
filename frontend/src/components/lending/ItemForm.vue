@@ -9,7 +9,7 @@ const props = defineProps<{
   name?: string
   description?: string
   folderId?: number | null
-  ownerId?: number | null
+  ownerId?: number | 'common' | null
   photoUrl?: string | null
   submitLabel: string
   submitting: boolean
@@ -22,13 +22,16 @@ const emit = defineEmits<{
 const name = ref(props.name ?? '')
 const description = ref(props.description ?? '')
 const folderId = ref<number | null>(props.folderId ?? null)
-const ownerId = ref<number | null>(props.ownerId ?? null)
+const ownerId = ref<number | 'common' | null>(props.ownerId ?? null)
 const { file: photo, objectUrl, preparing, pick, reset } = usePreparedPhoto()
 
-const memberOptions = computed(() => props.members.map((member) => ({
-  label: `${member.first_name} ${member.last_name}`,
-  value: member.id,
-})))
+const memberOptions = computed(() => [
+  { label: 'Commun', value: 'common' as const },
+  ...props.members.map((member) => ({
+    label: `${member.first_name} ${member.last_name}`,
+    value: member.id,
+  })),
+])
 const previewUrl = computed(() => objectUrl.value ?? props.photoUrl ?? null)
 
 watch(

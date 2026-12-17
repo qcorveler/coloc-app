@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   request: [message: string]
+  borrow: []
   accept: [id: number]
   decline: [id: number]
   returned: [id: number]
@@ -21,6 +22,7 @@ const open = ref(false)
 const message = ref('')
 
 const mine = () => props.item.owner.id === props.userId
+const common = () => props.item.owner.id == null
 const borrowedByMe = () => props.item.loan?.borrower.id === props.userId
 
 function ask() {
@@ -83,11 +85,14 @@ function remove() {
       <q-card-section v-else-if="!mine() && item.my_request" class="q-pt-none">
         Demande envoyée
       </q-card-section>
+      <q-card-section v-else-if="common()" class="q-pt-none">
+        <q-btn unelevated no-caps color="primary" label="Emprunter" :loading="busy" @click="emit('borrow')" />
+      </q-card-section>
       <q-card-section v-else-if="!mine()" class="q-pt-none column q-gutter-sm">
         <q-input v-model="message" type="textarea" label="Un mot (facultatif)" outlined autogrow maxlength="280" />
         <q-btn unelevated no-caps color="primary" label="Demander" :loading="busy" @click="ask" />
       </q-card-section>
-      <q-card-actions v-if="mine()" align="right">
+      <q-card-actions v-if="mine() || common()" align="right">
         <q-btn flat no-caps label="Modifier" :disable="busy" @click="edit" />
         <q-btn flat no-caps color="negative" label="Supprimer" :disable="busy" @click="remove" />
       </q-card-actions>

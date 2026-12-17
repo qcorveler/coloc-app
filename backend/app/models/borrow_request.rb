@@ -30,7 +30,7 @@ class BorrowRequest < ApplicationRecord
       item_id: lending_item_id,
       item_name: lending_item.name,
       requester: requester.lending_person(host),
-      owner: lending_item.owner.lending_person(host)
+      owner: lending_item.owner_json(host)
     }
   end
 

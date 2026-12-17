@@ -380,6 +380,99 @@ class LendingTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "adds a common item that any member can edit" do
+    post api_coloc_lending_items_path(@coloc),
+      params: { name: "Aspirateur", description: "Partagé", folder_id: @cuisine.id, owner_id: "common" },
+      as: :json
+
+    assert_response :created
+    created = JSON.parse(response.body).fetch("item")
+    assert_nil created.dig("owner", "id")
+    assert_equal "La coloc", created.dig("owner", "first_name")
+    item_id = created.fetch("id")
+
+    lea = create_user("lea@coloc.test", first_name: "Léa")
+    @coloc.add_member(lea)
+    sign_in(lea)
+    patch api_coloc_lending_item_path(@coloc, item_id),
+      params: { name: "Balai", description: "Partagé", folder_id: @cuisine.id, owner_id: "common" },
+      as: :json
+
+    assert_response :success
+    assert_equal "Balai", LendingItem.find(item_id).name
+    assert_nil LendingItem.find(item_id).owner_id
+
+    delete api_coloc_lending_item_path(@coloc, item_id), as: :json
+    assert_response :no_content
+    assert_not LendingItem.exists?(item_id)
+  end
+
+  test "borrows a common item immediately without notifying anyone" do
+    post api_coloc_lending_items_path(@coloc),
+      params: { name: "Aspirateur", description: "Partagé", folder_id: @cuisine.id, owner_id: "common" },
+      as: :json
+    assert_response :created
+    item_id = JSON.parse(response.body).dig("item", "id")
+    lea = create_user("lea@coloc.test", first_name: "Léa")
+    @coloc.add_member(lea)
+    subscribe(@owner, "https://push.example.test/sam")
+    sign_in(lea)
+
+    sent = capture_pushes do
+      post api_coloc_borrow_requests_path(@coloc), params: { lending_item_id: item_id }, as: :json
+    end
+
+    assert_response :created
+    body = JSON.parse(response.body).fetch("borrow_request")
+    assert_equal "accepted", body.fetch("status")
+    assert_nil body.fetch("message")
+    assert_equal "La coloc", body.dig("owner", "first_name")
+    assert_empty sent
+    request_id = body.fetch("id")
+
+    get api_coloc_lending_path(@coloc), as: :json
+    assert_response :success
+    page = JSON.parse(response.body)
+    item = page.fetch("items").find { |entry| entry.fetch("id") == item_id }
+    assert_equal lea.id, item.dig("loan", "borrower", "id")
+    assert_equal "La coloc", item.dig("owner", "first_name")
+
+    sign_in(@owner)
+    post api_coloc_borrow_requests_path(@coloc), params: { lending_item_id: item_id }, as: :json
+    assert_response :unprocessable_entity
+    assert_includes JSON.parse(response.body).fetch("errors").join, "déjà prêté"
+    patch api_coloc_borrow_request_path(@coloc, request_id), params: { status: "returned" }, as: :json
+    assert_response :forbidden
+
+    sign_in(lea)
+    patch api_coloc_borrow_request_path(@coloc, request_id), params: { status: "returned" }, as: :json
+    assert_response :success
+    get api_coloc_lending_path(@coloc), as: :json
+    assert_response :success
+    returned = JSON.parse(response.body).fetch("items").find { |entry| entry.fetch("id") == item_id }
+    assert_nil returned.fetch("loan")
+    assert LendingItem.exists?(item_id)
+  end
+
+  test "declines pending requests when an item becomes common" do
+    item_id = create_item
+    lea = create_user("lea@coloc.test", first_name: "Léa")
+    @coloc.add_member(lea)
+    sign_in(lea)
+    post api_coloc_borrow_requests_path(@coloc), params: { lending_item_id: item_id, message: "Demain" }, as: :json
+    assert_response :created
+    request_id = JSON.parse(response.body).dig("borrow_request", "id")
+
+    sign_in(@owner)
+    patch api_coloc_lending_item_path(@coloc, item_id),
+      params: { name: "Perceuse", description: "Filaire", folder_id: @cuisine.id, owner_id: "common" },
+      as: :json
+
+    assert_response :success
+    assert_nil LendingItem.find(item_id).owner_id
+    assert_equal "declined", BorrowRequest.find(request_id).status
+  end
+
   test "refuses an edit from someone who does not own the item" do
     item_id = create_item
     lea = create_user("lea@coloc.test", first_name: "Léa")

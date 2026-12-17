@@ -104,10 +104,11 @@ module Memberships
       end
 
       def borrow_json(request)
+        owner = request.lending_item.owner
         {
           id: request.id,
           item_name: request.lending_item.name,
-          owner_name: person_name(request.lending_item.owner)
+          owner_name: owner ? person_name(owner) : "La coloc"
         }
       end
 

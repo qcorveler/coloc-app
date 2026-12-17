@@ -15,7 +15,7 @@ module Api
 
       def update
         item = @coloc.lending_items.find(params[:id])
-        return forbid unless item.owner_id == Current.user.id
+        return forbid unless manageable?(item)
 
         item.assign_attributes(item_attributes)
         assign_owner(item)
@@ -27,7 +27,7 @@ module Api
 
       def destroy
         item = @coloc.lending_items.find(params[:id])
-        return forbid unless item.owner_id == Current.user.id
+        return forbid unless manageable?(item)
 
         item.destroy!
         head :no_content
@@ -50,7 +50,16 @@ module Api
           permitted
         end
 
+        def manageable?(item)
+          item.common? || item.owner_id == Current.user.id
+        end
+
         def assign_owner(item)
+          if params[:owner_id].to_s == "common"
+            item.owner = nil
+            return
+          end
+
           if params[:owner_id].blank?
             item.owner = Current.user if item.owner_id.blank?
             return

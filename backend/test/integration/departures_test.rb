@@ -205,6 +205,30 @@ class DeparturesTest < ActionDispatch::IntegrationTest
     assert_equal "Cave", LendingFolder.find(folder_id).name
   end
 
+  test "requires the common loans to be returned and keeps the items" do
+    bea = create_user("bea@coloc.test", first_name: "Bea")
+    @coloc.add_member(bea)
+    vacuum = add_item(nil, "Aspirateur")
+    loan = vacuum.borrow_requests.create!(requester: bea, status: "accepted")
+
+    get departure_api_coloc_membership_path(@coloc, bea), as: :json
+    assert_response :success
+    preview = JSON.parse(response.body).fetch("departure")
+    assert_equal "La coloc", preview.dig("borrowed", 0, "owner_name")
+    assert_empty preview.fetch("owned_items")
+
+    delete api_coloc_membership_path(@coloc, bea), as: :json
+    assert_response :unprocessable_entity
+    assert_equal "accepted", loan.reload.status
+    assert @coloc.memberships.exists?(user: bea)
+
+    delete api_coloc_membership_path(@coloc, bea), params: { returned_borrow_ids: [ loan.id ] }, as: :json
+    assert_response :no_content
+    assert_equal "returned", loan.reload.status
+    assert LendingItem.exists?(vacuum.id)
+    assert_nil vacuum.reload.owner_id
+  end
+
   test "keeps tasks and drops the mute" do
     bea = create_user("bea@coloc.test", first_name: "Bea")
     @coloc.add_member(bea)

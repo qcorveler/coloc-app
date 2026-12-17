@@ -295,6 +295,20 @@ async function ask(item: LendingItem, message: string) {
   }
 }
 
+async function borrow(item: LendingItem) {
+  busy.value = true
+  errors.value = []
+  try {
+    await requestItem(colocId.value, item.id, '')
+    Notify.create({ message: 'Objet emprunté' })
+    await refresh()
+  } catch (error) {
+    report(error, 'Impossible d’emprunter cet objet')
+  } finally {
+    busy.value = false
+  }
+}
+
 watch([currentFolder, folderId, userId], syncChrome, { immediate: true })
 
 watch([loading, folderId, folders], () => {
@@ -357,6 +371,7 @@ async function respond(id: number, status: RequestStatus, success: string) {
           :user-id="userId"
           :busy="busy"
           @request="ask(item, $event)"
+          @borrow="borrow(item)"
           @accept="respond($event, 'accepted', 'Prêt accepté')"
           @decline="respond($event, 'declined', 'Demande refusée')"
           @returned="respond($event, 'returned', 'Objet rendu')"
@@ -426,7 +441,7 @@ async function respond(id: number, status: RequestStatus, success: string) {
             :name="editingItem?.name"
             :description="editingItem?.description"
             :folder-id="editingItem?.folder_id ?? currentFolder?.id ?? null"
-            :owner-id="editingItem?.owner.id ?? user?.id ?? null"
+            :owner-id="editingItem ? (editingItem.owner.id ?? 'common') : (user?.id ?? null)"
             :photo-url="editingItem?.photo_url"
             :submit-label="editingItem ? 'Enregistrer' : 'Ajouter'"
             :submitting="itemSaving"

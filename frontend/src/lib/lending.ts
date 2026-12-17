@@ -11,7 +11,7 @@ export type LendingFolder = {
 }
 
 export type LendingPerson = {
-  id: number
+  id: number | null
   first_name: string
   avatar_url: string | null
 }
@@ -66,7 +66,7 @@ export type ItemFields = {
   name: string
   description: string
   folder_id: number | null
-  owner_id: number | null
+  owner_id: number | 'common' | null
   photo: File | null
 }
 
