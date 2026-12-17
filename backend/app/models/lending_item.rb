@@ -29,7 +29,7 @@ class LendingItem < ApplicationRecord
       photo_url: photo_url(host),
       folder_id: lending_folder_id,
       owner: owner.lending_person(host),
-      loan: accepted&.loan_json(host),
+      loan: accepted&.loan_json(host:),
       my_request: mine&.summary_json,
       pending_requests: owner_id == viewer.id ? pending_requests_json(host) : []
     }
@@ -59,7 +59,7 @@ class LendingItem < ApplicationRecord
   }.freeze
 
   def pending_requests_json(host)
-    borrow_requests.select { |entry| entry.status == "pending" }.map { |entry| entry.pending_json(host) }
+    borrow_requests.select { |entry| entry.status == "pending" }.map { |entry| entry.pending_json(host:) }
   end
 
   def acceptable_photo

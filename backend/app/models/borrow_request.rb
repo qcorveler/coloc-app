@@ -14,15 +14,15 @@ class BorrowRequest < ApplicationRecord
     { id:, status:, message: }
   end
 
-  def pending_json(host)
+  def pending_json(host:)
     summary_json.merge(requester: requester.lending_person(host))
   end
 
-  def loan_json(host)
+  def loan_json(host:)
     { id:, status:, borrower: requester.lending_person(host) }
   end
 
-  def api_json(host)
+  def api_json(host:)
     {
       id:,
       status:,

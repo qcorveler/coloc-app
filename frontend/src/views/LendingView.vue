@@ -326,9 +326,10 @@ async function respond(id: number, status: RequestStatus, success: string) {
 
 <template>
   <q-page class="page">
-    <div v-if="loading || (folderId != null && !currentFolder)" class="row justify-center q-pa-lg">
+    <div v-if="loading || (page && folderId != null && !currentFolder)" class="row justify-center q-pa-lg">
       <q-spinner color="primary" size="32px" />
     </div>
+    <p v-else-if="!page" class="muted q-mb-none">Les prêts n'ont pas pu être chargés.</p>
     <template v-else-if="currentFolder">
       <q-list v-if="childFolders.length" bordered separator class="rounded-borders q-mb-md">
         <q-item v-for="folder in childFolders" :key="folder.id" clickable @click="enter(folder)">

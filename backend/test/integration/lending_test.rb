@@ -232,6 +232,41 @@ class LendingTest < ActionDispatch::IntegrationTest
     assert_not_includes names, "Perceuses"
   end
 
+  test "keeps the lending page available after a request when avatars exist" do
+    item_id = create_item
+    @owner.avatar.attach(png_file)
+    lea = create_user("lea@coloc.test", first_name: "Léa")
+    lea.avatar.attach(png_file)
+    @coloc.add_member(lea)
+    sign_in(lea)
+
+    post api_coloc_borrow_requests_path(@coloc),
+      params: { lending_item_id: item_id, message: "Pour samedi" },
+      as: :json
+
+    assert_response :created
+    created = JSON.parse(response.body).fetch("borrow_request")
+    assert_match %r{\Ahttps?://}, created.dig("owner", "avatar_url")
+    assert_match %r{\Ahttps?://}, created.dig("requester", "avatar_url")
+
+    get api_coloc_lending_path(@coloc), as: :json
+    assert_response :success
+    outgoing = JSON.parse(response.body).fetch("outgoing_requests")
+    assert_equal [ item_id ], outgoing.map { |entry| entry.fetch("item_id") }
+    item = JSON.parse(response.body).fetch("items").find { |entry| entry.fetch("id") == item_id }
+    assert_equal "pending", item.dig("my_request", "status")
+    assert_match %r{\Ahttps?://}, item.dig("owner", "avatar_url")
+
+    sign_in(@owner)
+    get api_coloc_lending_path(@coloc), as: :json
+    assert_response :success
+    incoming = JSON.parse(response.body).fetch("incoming_requests")
+    assert_equal "Léa", incoming.dig(0, "requester", "first_name")
+    assert_match %r{\Ahttps?://}, incoming.dig(0, "requester", "avatar_url")
+    owned = JSON.parse(response.body).fetch("items").find { |entry| entry.fetch("id") == item_id }
+    assert_equal 1, owned.fetch("pending_requests").size
+  end
+
   test "sends a borrow request and notifies the owner" do
     item_id = create_item
     lea = create_user("lea@coloc.test", first_name: "Léa")
