@@ -6,6 +6,7 @@ export type ColocSummary = {
   address: string
   photo_url: string | null
   member_count: number
+  color?: string | null
 }
 
 export type ColocMember = {

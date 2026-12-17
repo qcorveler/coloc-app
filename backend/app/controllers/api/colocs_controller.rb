@@ -5,8 +5,11 @@ module Api
     skip_before_action :set_member_coloc, only: [ :index, :create ]
 
     def index
-      colocs = Current.user.colocs.with_attached_photo.order(created_at: :desc)
-      render json: { colocs: colocs.map { |coloc| coloc.summary(host: request.base_url) } }
+      colocs = Current.user.colocs.with_attached_photo.order(created_at: :desc).to_a
+      colors = Current.user.memberships.where(coloc_id: colocs.map(&:id)).pluck(:coloc_id, :color).to_h
+      render json: {
+        colocs: colocs.map { |coloc| coloc.summary(host: request.base_url).merge(color: colors[coloc.id]) }
+      }
     end
 
     def show

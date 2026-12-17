@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../lib/api'
 import { completeTask, fetchTaskInbox, uncompleteTask, type InboxTask } from '../lib/calendar'
+import MemberAvatar from '../components/MemberAvatar.vue'
 import { fetchColoc, initial, type Coloc } from '../lib/colocs'
 import { clock } from '../lib/dates'
 
@@ -96,12 +97,7 @@ function memberCaption(count: number) {
           :to="{ name: 'coloc-profile', params: { id: route.params.id, userId: member.id } }"
         >
           <q-item-section avatar>
-            <q-avatar v-if="member.avatar_url" size="40px">
-              <img :src="member.avatar_url" alt="" />
-            </q-avatar>
-            <q-avatar v-else color="primary" text-color="white" size="40px">
-              {{ initial(member.first_name) }}
-            </q-avatar>
+            <MemberAvatar :name="member.first_name" :src="member.avatar_url" :color="member.color" />
           </q-item-section>
           <q-item-section>{{ member.first_name }} {{ member.last_name }}</q-item-section>
           <q-item-section v-if="member.color" side>

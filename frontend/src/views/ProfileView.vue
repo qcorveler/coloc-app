@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError } from '../lib/api'
 import { parseLocal } from '../lib/dates'
-import { initial } from '../lib/colocs'
+import MemberAvatar from '../components/MemberAvatar.vue'
 import { fetchProfile, type Profile } from '../lib/profiles'
 
 const route = useRoute()
@@ -57,12 +57,14 @@ function displayPronouns(value: string) {
     </div>
     <template v-else-if="profile">
       <div class="column items-center">
-        <q-avatar v-if="profile.avatar_url" size="96px">
-          <img :src="profile.avatar_url" :alt="profile.first_name" />
-        </q-avatar>
-        <q-avatar v-else size="96px" color="primary" text-color="white" class="text-h4">
-          {{ initial(profile.first_name) }}
-        </q-avatar>
+        <MemberAvatar
+          class="text-h4"
+          size="96px"
+          :name="profile.first_name"
+          :src="profile.avatar_url"
+          :alt="profile.first_name"
+          :color="profile.color"
+        />
         <h1 class="text-h5 q-mt-md q-mb-none">{{ profile.first_name }} {{ profile.last_name }}</h1>
         <p v-if="profile.pronouns" class="muted q-mt-xs q-mb-none">{{ displayPronouns(profile.pronouns) }}</p>
         <span class="color-dot q-mt-sm" :style="{ background: profile.color }" aria-hidden="true" />

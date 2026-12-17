@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuth } from '../composables/useAuth'
 import { ApiError } from '../lib/api'
+import MemberAvatar from '../components/MemberAvatar.vue'
 import { initial, listColocs, type ColocSummary } from '../lib/colocs'
 import { lendingChromeKey, type LendingChrome } from '../lib/lendingChrome'
 
@@ -36,6 +37,10 @@ watch(() => route.name, (name) => {
 watch(colocId, (id) => {
   void load(id)
 }, { immediate: true })
+
+watch(drawer, (open) => {
+  if (open) void load(colocId.value)
+})
 
 async function load(id: string) {
   errors.value = []
@@ -180,12 +185,7 @@ async function onLogout() {
             @click="drawer = false"
           >
             <q-item-section avatar>
-              <q-avatar v-if="user.avatar_url" size="40px">
-                <img :src="user.avatar_url" alt="" />
-              </q-avatar>
-              <q-avatar v-else size="40px" color="primary" text-color="white">
-                {{ initial(user.first_name) }}
-              </q-avatar>
+              <MemberAvatar :name="user.first_name" :src="user.avatar_url" :color="current?.color" />
             </q-item-section>
             <q-item-section>
               <q-item-label>{{ user.first_name }} {{ user.last_name }}</q-item-label>

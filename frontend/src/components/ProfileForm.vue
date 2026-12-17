@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import ColorPicker from './ColorPicker.vue'
+import MemberAvatar from './MemberAvatar.vue'
 import { usePreparedPhoto } from '../composables/usePreparedPhoto'
 import { addDays, todayIso } from '../lib/dates'
 import { AVATAR_MAX_EDGE } from '../lib/images'
@@ -120,12 +121,7 @@ function onSubmit() {
 <template>
   <q-form class="column q-gutter-md" @submit.prevent="onSubmit">
     <button type="button" class="photo-picker round" aria-label="Changer la photo" @click="openPicker">
-      <q-avatar v-if="previewUrl" size="96px">
-        <img :src="previewUrl" alt="" />
-      </q-avatar>
-      <q-avatar v-else size="96px" color="primary" text-color="white" class="text-h4">
-        {{ firstName.trim().charAt(0).toUpperCase() || '?' }}
-      </q-avatar>
+      <MemberAvatar class="text-h4" size="96px" :name="firstName" :src="previewUrl" :color="color" />
       <span class="photo-picker-badge" aria-hidden="true">
         <q-icon name="photo_camera" size="16px" />
       </span>

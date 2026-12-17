@@ -24,7 +24,9 @@ class ColocsTest < ActionDispatch::IntegrationTest
 
     get api_colocs_path, as: :json
     assert_response :success
-    assert_equal "Les Lilas", JSON.parse(response.body).fetch("colocs").first.fetch("name")
+    listed = JSON.parse(response.body).fetch("colocs").first
+    assert_equal "Les Lilas", listed.fetch("name")
+    assert_equal body.fetch("members").first.fetch("color"), listed.fetch("color")
   end
 
   test "creates a coloc with a photo and a member can replace it" do
